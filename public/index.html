@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Retro Foil Fencing 1984 - 2-Player Arcade Duel</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+</head>
+<body class="crt">
+  <div class="crt-scanlines"></div>
+  <div class="crt-vignette"></div>
+
+  <main id="fencing-arena" class="arena-container">
+    <!-- Retro Fencing Scoring Apparatus -->
+    <header class="apparatus-cabinet">
+      <div class="apparatus-brand">
+        <span class="brand-sub">FIE CERTIFIED APPARATUS</span>
+        <h1 class="brand-title">FOIL MASTER '84</h1>
+        <span class="apparatus-meta">OFFICIAL COMPETITION SCORING BOX</span>
+      </div>
+
+      <div class="apparatus-faceplate">
+        <!-- P1 Apparatus Side (Green Touch + White Off-Target) -->
+        <section class="apparatus-fencer-panel fencer-left" aria-label="Player 1 Apparatus">
+          <div class="fencer-header">
+            <span class="badge player-badge p1-badge">P1</span>
+            <span class="fencer-name">TIREUR GAUCHE</span>
+          </div>
+
+          <div class="lamp-rack">
+            <div class="lamp-box">
+              <div id="lamp-p1-green" class="lamp lamp-green" role="status" aria-label="P1 Valid Touch Light">
+                <span class="lamp-filament"></span>
+              </div>
+              <span class="lamp-tag">VALID (TOUCHÉ)</span>
+            </div>
+            <div class="lamp-box">
+              <div id="lamp-p1-white" class="lamp lamp-white" role="status" aria-label="P1 Off Target Light">
+                <span class="lamp-filament"></span>
+              </div>
+              <span class="lamp-tag">NON-VALABLE</span>
+            </div>
+          </div>
+
+          <div class="score-display-unit">
+            <span class="score-label">POINTS</span>
+            <div id="score-p1" class="seven-segment-digit">0</div>
+          </div>
+        </section>
+
+        <!-- Center Match Timer & Status Display -->
+        <section class="apparatus-center-console" aria-label="Match Timer and Status">
+          <div class="timer-unit">
+            <div class="unit-label">TEMPS RESTANT</div>
+            <div id="match-timer" class="seven-segment-timer" aria-live="polite">02:00</div>
+          </div>
+
+          <div class="status-banner-unit">
+            <div id="match-status" class="status-text marquee-ready" aria-live="polite">EN GARDE</div>
+          </div>
+
+          <div class="apparatus-indicators">
+            <div class="indicator-group">
+              <span class="indicator-label">ROUND</span>
+              <span id="round-indicator" class="indicator-value">R1</span>
+            </div>
+            <div class="indicator-group">
+              <span class="indicator-label">PRIORITY</span>
+              <span id="priority-indicator" class="indicator-value priority-neutral">NONE</span>
+            </div>
+          </div>
+
+          <div class="console-controls">
+            <button id="btn-start" class="btn-retro btn-start" type="button" title="Start / Resume Match">ALLEZ (START)</button>
+            <button id="btn-reset" class="btn-retro btn-reset" type="button" title="Reset Match">RESET</button>
+            <button id="btn-mute" class="btn-retro btn-mute" type="button" title="Toggle Sound">SFX: ON</button>
+          </div>
+        </section>
+
+        <!-- P2 Apparatus Side (White Off-Target + Red Touch) -->
+        <section class="apparatus-fencer-panel fencer-right" aria-label="Player 2 Apparatus">
+          <div class="fencer-header">
+            <span class="fencer-name">TIREUR DROIT</span>
+            <span class="badge player-badge p2-badge">P2</span>
+          </div>
+
+          <div class="lamp-rack">
+            <div class="lamp-box">
+              <div id="lamp-p2-white" class="lamp lamp-white" role="status" aria-label="P2 Off Target Light">
+                <span class="lamp-filament"></span>
+              </div>
+              <span class="lamp-tag">NON-VALABLE</span>
+            </div>
+            <div class="lamp-box">
+              <div id="lamp-p2-red" class="lamp lamp-red" role="status" aria-label="P2 Valid Touch Light">
+                <span class="lamp-filament"></span>
+              </div>
+              <span class="lamp-tag">VALID (TOUCHÉ)</span>
+            </div>
+          </div>
+
+          <div class="score-display-unit">
+            <span class="score-label">POINTS</span>
+            <div id="score-p2" class="seven-segment-digit">0</div>
+          </div>
+        </section>
+      </div>
+    </header>
+
+    <!-- Fencing Piste Arena Section -->
+    <section class="piste-container" aria-label="Fencing Piste Canvas Arena">
+      <div class="canvas-bezel">
+        <canvas id="piste-canvas" width="960" height="420"></canvas>
+      </div>
+
+      <!-- Controls & Rule Guide Panel -->
+      <footer id="controls-guide" class="controls-overlay" aria-label="Controls and Rules Guide">
+        <div class="guide-column p1-guide">
+          <h3>PLAYER 1 (LEFT / CYAN)</h3>
+          <ul class="guide-list">
+            <li><kbd>A</kbd> / <kbd>D</kbd> : Advance / Retreat</li>
+            <li><kbd>W</kbd> : Lunge / Advance Step</li>
+            <li><kbd>S</kbd> : Duck / En Garde Recovery</li>
+            <li><kbd>Q</kbd> : Foil Thrust / Push Attack</li>
+            <li><kbd>E</kbd> : Blade Parry / Defense Block</li>
+          </ul>
+        </div>
+
+        <div class="guide-column center-rules">
+          <h3>RULES OF FOIL (RIGHT-OF-WAY)</h3>
+          <p class="rules-summary">
+            First to <strong>5 points</strong> wins! Attack with priority: the attacker has right-of-way.
+            A successful parry transfers priority to the defender! Simultaneous touches award no points.
+          </p>
+          <div class="quick-status">
+            <span>OFFICIAL PISTE: 14M</span> &bull; <span>TARGET: TORSO ONLY</span>
+          </div>
+        </div>
+
+        <div class="guide-column p2-guide">
+          <h3>PLAYER 2 (RIGHT / AMBER)</h3>
+          <ul class="guide-list">
+            <li><kbd>&larr;</kbd> / <kbd>&rarr;</kbd> : Advance / Retreat</li>
+            <li><kbd>&uarr;</kbd> : Lunge / Advance Step</li>
+            <li><kbd>&darr;</kbd> : Duck / En Garde Recovery</li>
+            <li><kbd>SPACE</kbd> : Foil Thrust / Push Attack</li>
+            <li><kbd>/</kbd> : Blade Parry / Defense Block</li>
+          </ul>
+        </div>
+      </footer>
+    </section>
+
+    <!-- Modal / Screen Overlay for Start, Pause, or Victory -->
+    <div id="overlay-screen" class="match-modal is-visible" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-badge">DUEL D'HONNEUR &bull; 1984</span>
+          <h2 id="overlay-title">RETRO FOIL FENCING</h2>
+        </div>
+        <p id="overlay-subtitle">Press START MATCH or click ALLEZ to begin the 2-player fencing bout. Right-of-way rules in effect!</p>
+        <div class="modal-actions">
+          <button id="btn-start-match" class="btn-modal-primary" type="button">START MATCH</button>
+        </div>
+        <div class="modal-tip">
+          <span>Tip: Tap <kbd>E</kbd> or <kbd>/</kbd> right as opponent attacks to score a clean riposte!</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modular Scripts loaded in deterministic sequence (no leading slashes) -->
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
