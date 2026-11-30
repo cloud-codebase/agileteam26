@@ -1,0 +1,18 @@
+{
+  "name": "web-based-fencing-game",
+  "version": "1.0.0",
+  "description": "Retro 2-Player Foil Fencing Game '84 with Web Audio and Right-of-Way Rules",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "author": "AgileTeam",
+  "license": "MIT"
+}
