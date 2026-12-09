@@ -27,6 +27,19 @@
   const AudioEngine = {
     isMuted: false,
 
+    // Safe user-gesture resume helper
+    resume: function () {
+      try {
+        const ctx = getAudioContext();
+        if (ctx && ctx.state === 'suspended') {
+          return ctx.resume();
+        }
+        return Promise.resolve();
+      } catch (e) {
+        return Promise.resolve();
+      }
+    },
+
     toggleMute: function () {
       this.isMuted = !this.isMuted;
       isMuted = this.isMuted;

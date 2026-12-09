@@ -6,6 +6,7 @@
  * - Strategic campaign map (map.js -> window.CampaignMap)
  * - Real-time arcade battles & sieges (battle.js -> window.ArcadeBattle)
  * - Procedural Web Audio triggers (audio.js -> window.AudioEngine)
+ * - Defensive Modal Codex dismissal & initialization
  * - End-game victory condition checks & treaty screens
  */
 
@@ -18,6 +19,7 @@
 
     init: function () {
       console.log('[GameMaster] Initializing Thirteen Years\' War Orchestrator...');
+      this.bindModalDismissal();
       this.bindGlobalEvents();
       this.syncWithBackend();
 
@@ -27,13 +29,112 @@
       window.GameMaster = this;
     },
 
+    /**
+     * Robust, defensive modal dismissal handlers:
+     * - Close button: #btn-close-codex or any .btn-close
+     * - Secondary action button: #btn-codex-dismiss ("TO ARMS! ENTER CAMPAIGN")
+     * - Backdrop click: e.target === modalEl
+     * - Global Escape key press
+     * - First user gesture WebAudio resumption & fanfare/sfx
+     */
+    bindModalDismissal: function () {
+      const modal = document.getElementById('modal-codex');
+      const btnClose = document.getElementById('btn-close-codex');
+      const btnDismiss = document.getElementById('btn-codex-dismiss');
+      const btnRulesToggle = document.getElementById('btn-rules-toggle');
+
+      const dismissModal = (triggerSfx) => {
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.setAttribute('aria-hidden', 'true');
+        }
+        // Unlock / resume WebAudio on first gesture
+        if (window.AudioEngine && typeof window.AudioEngine.resume === 'function') {
+          window.AudioEngine.resume();
+        }
+        if (triggerSfx && window.AudioEngine && typeof window.AudioEngine.playSfx === 'function') {
+          window.AudioEngine.playSfx('march');
+        }
+      };
+
+      const openModal = () => {
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.setAttribute('aria-hidden', 'false');
+        }
+        if (window.AudioEngine && typeof window.AudioEngine.resume === 'function') {
+          window.AudioEngine.resume();
+        }
+      };
+
+      // 1. Primary 'X' close button
+      if (btnClose) {
+        btnClose.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissModal(false);
+        });
+      }
+
+      // Also support any element with .btn-close defensively
+      document.querySelectorAll('.btn-close').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissModal(false);
+        });
+      });
+
+      // 2. Secondary prominent "TO ARMS!" button
+      if (btnDismiss) {
+        btnDismiss.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          dismissModal(true);
+        });
+      }
+
+      // 3. Direct click on backdrop overlay (e.target === modal)
+      if (modal) {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            dismissModal(false);
+          }
+        });
+      }
+
+      // 4. Global Escape key dismiss
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' || e.key === 'Esc') {
+          if (modal && !modal.classList.contains('hidden')) {
+            dismissModal(false);
+          }
+        }
+      });
+
+      // 5. Header CODEX toggle button to re-open modal
+      if (btnRulesToggle) {
+        btnRulesToggle.addEventListener('click', (e) => {
+          e.preventDefault();
+          openModal();
+        });
+      }
+
+      // Expose dismissCodex helper globally
+      window.dismissCodex = () => dismissModal(false);
+      window.openCodex = openModal;
+    },
+
     bindGlobalEvents: function () {
       // Hotseat button
       const btnHotseat = document.getElementById('btn-mode-hotseat');
       if (btnHotseat) {
         btnHotseat.addEventListener('click', () => {
           this.setCampaignMode('HOTSEAT');
-          if (window.AudioEngine) window.AudioEngine.playSfx('fanfare');
+          if (window.AudioEngine) {
+            window.AudioEngine.resume();
+            window.AudioEngine.playSfx('fanfare');
+          }
         });
       }
 
@@ -42,7 +143,10 @@
       if (btnAI) {
         btnAI.addEventListener('click', () => {
           this.setCampaignMode('AI');
-          if (window.AudioEngine) window.AudioEngine.playSfx('fanfare');
+          if (window.AudioEngine) {
+            window.AudioEngine.resume();
+            window.AudioEngine.playSfx('fanfare');
+          }
         });
       }
 
@@ -167,8 +271,10 @@
   };
 
   // Safe DOMContentLoaded initialization
-  window.addEventListener('DOMContentLoaded', () => {
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => GameMaster.init());
+  } else {
     GameMaster.init();
-  });
+  }
 
 })();

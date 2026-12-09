@@ -171,8 +171,19 @@
       const btnSound = document.getElementById('btn-sound-toggle');
       const btnRules = document.getElementById('btn-rules-toggle');
       const btnCloseCodex = document.getElementById('btn-close-codex');
+      const btnCodexDismiss = document.getElementById('btn-codex-dismiss');
       const modalCodex = document.getElementById('modal-codex');
       const btnRestart = document.getElementById('btn-restart');
+
+      const closeCodexHelper = () => {
+        if (modalCodex) {
+          modalCodex.classList.add('hidden');
+          modalCodex.setAttribute('aria-hidden', 'true');
+        }
+        if (window.AudioEngine && typeof window.AudioEngine.resume === 'function') {
+          window.AudioEngine.resume();
+        }
+      };
 
       if (btnEndTurn) {
         btnEndTurn.addEventListener('click', () => this.endTurn());
@@ -215,10 +226,22 @@
       }
 
       if (btnRules && modalCodex) {
-        btnRules.addEventListener('click', () => modalCodex.classList.remove('hidden'));
+        btnRules.addEventListener('click', () => {
+          modalCodex.classList.remove('hidden');
+          modalCodex.setAttribute('aria-hidden', 'false');
+          if (window.AudioEngine && typeof window.AudioEngine.resume === 'function') {
+            window.AudioEngine.resume();
+          }
+        });
       }
-      if (btnCloseCodex && modalCodex) {
-        btnCloseCodex.addEventListener('click', () => modalCodex.classList.add('hidden'));
+      if (btnCloseCodex) {
+        btnCloseCodex.addEventListener('click', closeCodexHelper);
+      }
+      if (btnCodexDismiss) {
+        btnCodexDismiss.addEventListener('click', () => {
+          closeCodexHelper();
+          this.playSound('march');
+        });
       }
       if (btnRestart) {
         btnRestart.addEventListener('click', () => {
@@ -1105,9 +1128,11 @@
     }
   };
 
-  // Safe DOMContentLoaded initialization
-  window.addEventListener('DOMContentLoaded', () => {
+  // Safe initialization
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => CampaignMap.init());
+  } else {
     CampaignMap.init();
-  });
+  }
 
 })();
