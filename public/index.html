@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The 13 Years' War (1454–1466) — Retro Campaign</title>
+  <!-- Relative stylesheet reference for Cloud Run subpath hosting -->
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=VT323&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div id="game-app">
+    <!-- Top Historical Banner & Controls -->
+    <header id="game-header">
+      <div class="header-left">
+        <h1 class="game-title">⚔️ THE 13 YEARS' WAR <span class="subtitle">1454 – 1466</span></h1>
+        <div class="edition-tag">NORTH &amp; SOUTH RETRO STRATEGY</div>
+      </div>
+      <div class="header-center">
+        <div class="hud-pill" id="hud-year-pill">
+          <span class="hud-label">YEAR</span>
+          <span class="hud-val" id="hud-year">1454</span>
+        </div>
+        <div class="hud-pill" id="hud-turn-pill">
+          <span class="hud-label">SEASON</span>
+          <span class="hud-val" id="hud-season">SPRING</span>
+        </div>
+        <div class="hud-pill faction-pill" id="hud-player-pill">
+          <span class="hud-label">TURN</span>
+          <span class="hud-val" id="hud-active-player">POLAND</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button id="btn-sound-toggle" class="retro-btn btn-small" title="Toggle 8-bit sound">🔊 SOUND: ON</button>
+        <button id="btn-rules-toggle" class="retro-btn btn-small" title="Campaign Manual">📜 CODEX</button>
+      </div>
+    </header>
+
+    <!-- Global Faction Treasury Bar -->
+    <div id="treasury-bar">
+      <div class="faction-stat poland-stat">
+        <span class="faction-emblem">🦅</span>
+        <span class="faction-name">Crown &amp; Prussian Union:</span>
+        <span class="gold-amount" id="hud-poland-gold">40g</span>
+        <span class="prov-count" id="hud-poland-provs">(4 Prov.)</span>
+      </div>
+      <div class="turn-prompt-box" id="hud-prompt">
+        ⚔️ Polish Turn: Select an army or province to command
+      </div>
+      <div class="faction-stat teutonic-stat">
+        <span class="faction-emblem">✠</span>
+        <span class="faction-name">Teutonic Order:</span>
+        <span class="gold-amount" id="hud-teutonic-gold">40g</span>
+        <span class="prov-count" id="hud-teutonic-provs">(4 Prov.)</span>
+      </div>
+    </div>
+
+    <!-- Main Screens Container -->
+    <main id="main-stage">
+      <!-- Title Screen -->
+      <section id="screen-title" class="screen-view active">
+        <div class="title-parchment-frame">
+          <div class="heraldry-banner">
+            <span class="crest crest-pl">🦅</span>
+            <span class="vs-text">VS</span>
+            <span class="crest crest-teuton">✠</span>
+          </div>
+          <h2 class="title-headline">WAR OF THE CITIES</h2>
+          <p class="title-sub">The Royal Crown of Poland and the Prussian Confederation rise against the iron grip of the Teutonic Knights.</p>
+          
+          <div class="mode-select-box">
+            <button id="btn-mode-hotseat" class="retro-btn btn-primary btn-large">
+              ⚔️ 2-PLAYER HOTSEAT CAMPAIGN
+            </button>
+            <button id="btn-mode-ai" class="retro-btn btn-secondary btn-large">
+              🛡️ SINGLE PLAYER VS TEUTONIC AI
+            </button>
+          </div>
+
+          <div class="historical-teaser">
+            <strong>Historical Context:</strong> In February 1454, the Secret Council of the Prussian Confederation renounced allegiance to the Grand Master. King Casimir IV Jagiellon accepted their oath, triggering thirteen years of fierce siege, mercenary cavalry clash, and naval combat along the Vistula River.
+          </div>
+        </div>
+      </section>
+
+      <!-- Campaign Strategic Map Screen -->
+      <section id="screen-campaign" class="screen-view hidden">
+        <div class="campaign-layout">
+          <!-- Canvas Container -->
+          <div class="map-viewport-box">
+            <div class="map-toolbar">
+              <span class="toolbar-title">🗺️ BALTIC &amp; PRUSSIAN THEATRE OF WAR (1454–1466)</span>
+              <div class="toolbar-status">
+                <span id="map-selection-label">Select province or army</span>
+              </div>
+            </div>
+            
+            <div class="canvas-wrapper">
+              <canvas id="canvas-map" width="800" height="520"></canvas>
+              <!-- Interactive Province Tooltip Overlay -->
+              <div id="map-tooltip" class="map-tooltip hidden"></div>
+            </div>
+
+            <!-- Campaign Action Command Bar -->
+            <div class="map-action-bar">
+              <div class="action-group">
+                <button id="btn-recruit" class="retro-btn btn-action" disabled>
+                  💰 RECRUIT MERCENARIES (15g)
+                </button>
+                <button id="btn-fortify" class="retro-btn btn-action" disabled>
+                  🏰 FORTIFY PROVINCE (20g)
+                </button>
+              </div>
+              <div class="action-feedback" id="action-hint">
+                Click friendly army token to issue movement order along roads.
+              </div>
+              <div class="action-group end-turn-group">
+                <button id="btn-end-turn" class="retro-btn btn-danger">
+                  ⏳ END TURN / PASS
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Side Panel / Ledger -->
+          <aside class="campaign-sidebar">
+            <!-- Selected Province Card -->
+            <div class="sidebar-panel" id="panel-selection">
+              <h3 class="panel-header">REGIONAL LEDGER</h3>
+              <div id="selection-details" class="panel-body">
+                <p class="empty-hint">Click on any city or road to inspect garrison, tax revenue, and fortifications.</p>
+              </div>
+            </div>
+
+            <!-- Armies Ledger -->
+            <div class="sidebar-panel" id="panel-armies">
+              <h3 class="panel-header">FIELD BANNERS</h3>
+              <div id="armies-list" class="panel-body">
+                <!-- Dynamically populated list of regiments -->
+              </div>
+            </div>
+
+            <!-- Event / Chronicle Ticker -->
+            <div class="sidebar-panel chronicle-panel">
+              <h3 class="panel-header">WAR CHRONICLE</h3>
+              <div id="log-ticker" class="ticker-scroll">
+                <div class="log-entry">📜 1454: Prussian Confederation seizes key fortresses; War begins!</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Tactical Battle Screen (Wave 2 hooks) -->
+      <section id="screen-battle" class="screen-view hidden">
+        <div class="battle-frame">
+          <div class="battle-header">
+            <span id="battle-title">⚔️ PITCHED BATTLE: CHOJNICE PLAINS</span>
+            <span id="battle-status">Orders: [W/S/A/D] or [Arrow Keys] | [SPACE] Fire Bombards</span>
+          </div>
+          <div class="battle-canvas-box">
+            <canvas id="canvas-battle" width="800" height="450"></canvas>
+          </div>
+          <div class="battle-hud" id="battle-hud-info">
+            <!-- Tactical units health & morale -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Fortress Siege Screen (Wave 2 hooks) -->
+      <section id="screen-siege" class="screen-view hidden">
+        <div class="battle-frame">
+          <div class="battle-header">
+            <span id="siege-title">🏰 SIEGE OF MALBORK CASTLE</span>
+            <span id="siege-status">Breach the curtain walls before supplies run out!</span>
+          </div>
+          <div class="battle-canvas-box">
+            <canvas id="canvas-siege" width="800" height="450"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over / Treaty Screen -->
+      <section id="screen-gameover" class="screen-view hidden">
+        <div class="title-parchment-frame gameover-frame">
+          <h2 id="gameover-title" class="title-headline">PEACE OF TORUŃ (1466)</h2>
+          <div id="gameover-crest" class="crest-large">🦅</div>
+          <p id="gameover-desc" class="gameover-summary">The war has concluded.</p>
+          <button id="btn-restart" class="retro-btn btn-primary btn-large">NEW CAMPAIGN</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Historical Codex Modal -->
+    <div id="modal-codex" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>📜 CHRONICLE &amp; GAMEPLAY RULES</h3>
+          <button id="btn-close-codex" class="btn-close">&times;</button>
+        </div>
+        <div class="modal-content">
+          <h4>Objective:</h4>
+          <p>Control the majority of strategic strongholds (including <strong>Malbork</strong> or <strong>Gdańsk</strong>) or deplete the adversary's treasury and provincial garrisons.</p>
+          <h4>Campaign Phase (North &amp; South Style):</h4>
+          <ul>
+            <li><strong>Movement:</strong> Click your army banner on the map, then click an adjacent connected province node along the road network.</li>
+            <li><strong>Recruitment:</strong> Spend 15 gold from your regional taxes to muster an infantry or cavalry regiment in your controlled cities.</li>
+            <li><strong>Conflict:</strong> When two opposing armies enter the same node, a tactical field battle is triggered! If attacking a fortified castle, a Siege phase ensues.</li>
+          </ul>
+          <h4>Tactical Battles:</h4>
+          <p>Real-time top-down clash featuring heavy knights, crossbowmen/infantry blocks, and destructive bombards.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Relative script tags strictly adhering to subpath hosting (NO leading slashes) -->
+  <script src="audio.js"></script>
+  <script src="map.js"></script>
+  <script src="battle.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
