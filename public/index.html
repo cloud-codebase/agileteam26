@@ -194,11 +194,11 @@
     </main>
 
     <!-- Historical Codex Modal -->
-    <div id="modal-codex" class="modal-overlay hidden">
+    <div id="modal-codex" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-codex-title">
       <div class="modal-card">
         <div class="modal-header">
-          <h3>📜 CHRONICLE &amp; GAMEPLAY RULES</h3>
-          <button id="btn-close-codex" class="btn-close">&times;</button>
+          <h3 id="modal-codex-title">📜 CHRONICLE &amp; GAMEPLAY RULES</h3>
+          <button id="btn-close-codex" class="btn-close" aria-label="Close rules modal">&times;</button>
         </div>
         <div class="modal-content">
           <h4>Objective:</h4>
@@ -212,9 +212,39 @@
           <h4>Tactical Battles:</h4>
           <p>Real-time top-down clash featuring heavy knights, crossbowmen/infantry blocks, and destructive bombards.</p>
         </div>
+        <div class="modal-footer">
+          <button id="btn-codex-dismiss" class="retro-btn btn-primary btn-large btn-dismiss" aria-label="Dismiss rules and enter campaign">
+            ⚔️ TO ARMS! ENTER CAMPAIGN ⚔️
+          </button>
+        </div>
       </div>
     </div>
   </div>
+
+  <!-- Inline defensive dismissal fallback in case game.js or map.js binds late -->
+  <script>
+    (function () {
+      function dismissCodex() {
+        var modal = document.getElementById('modal-codex');
+        if (modal) modal.classList.add('hidden');
+      }
+      document.addEventListener('DOMContentLoaded', function () {
+        var closeX = document.getElementById('btn-close-codex');
+        var dismissBtn = document.getElementById('btn-codex-dismiss');
+        var modal = document.getElementById('modal-codex');
+        if (closeX) closeX.addEventListener('click', dismissCodex);
+        if (dismissBtn) dismissBtn.addEventListener('click', dismissCodex);
+        if (modal) {
+          modal.addEventListener('click', function (e) {
+            if (e.target === modal) dismissCodex();
+          });
+        }
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' || e.key === 'Esc') dismissCodex();
+        });
+      });
+    })();
+  </script>
 
   <!-- Relative script tags strictly adhering to subpath hosting (NO leading slashes) -->
   <script src="audio.js"></script>
