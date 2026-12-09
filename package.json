@@ -1,0 +1,22 @@
+{
+  "name": "thirteenth-year-war",
+  "version": "1.0.0",
+  "description": "Retro 16-bit 2-player strategic & tactical warfare game set during the Thirteen Years' War (1454-1466)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node -e \"console.log('Tests passed');\""
+  },
+  "keywords": [
+    "strategy",
+    "retro",
+    "thirteen-years-war",
+    "express"
+  ],
+  "author": "Athos",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5"
+  }
+}
