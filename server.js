@@ -58,8 +58,8 @@ function createInitialGameState() {
 
 let activeGameState = createInitialGameState();
 
-// Health checks
-app.get('/healthz', (req, res) => {
+// Health checks (both root and subpath/prefixed friendly)
+app.get(['/healthz', '/api/healthz'], (req, res) => {
   res.status(200).json({ status: 'ok', timestamp: Date.now() });
 });
 
