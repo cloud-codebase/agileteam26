@@ -1,68 +1,69 @@
-# AoE4 Strategic Matchup Trainer & Siege Crush - Technical Design (Sprint 1.0 Iteration)
+# AoE4 Strategic Matchup Trainer & Siege Rush Engine - Technical Design (Sprint 2.0)
 
-## 1. Branch & Cloud Run Single-Container Architecture
+## 1. Architecture & Cloud Run Deployment
 - **Branch**: `feat-ageofempirestrainer`
 - **Runtime**: Single container on Cloud Run (`node:20-alpine`) listening on `0.0.0.0:8080`.
 - **Static Assets & API**: `server.js` serves static frontend from `public/` and exposes REST API `/api/...`.
-- **Subpath Safe Rules**: All frontend asset links (`href="styles.css"`, `src="app.js"`) and API requests (`fetch('api/...')`, `fetch('api/match/rush-crush')`) use relative paths without leading slash.
+- **Subpath Safe Rules**: All frontend asset links (`href="styles.css"`, `src="app.js"`) and API requests (`fetch('api/...')`, `fetch('api/siege/resolve')`) strictly use relative paths without leading slash.
 
 ## 2. Modular File Tree & Developer Ownership
 ```
 ├── Dockerfile                   # Node.js 20 Alpine server container (port 8080)
-├── package.json                 # Express, cors, dependencies
-├── server.js                    # Athos (SCRUM-209): Express server, rush-crush combat routes, age progression
+├── package.json                 # Express, cors dependencies
+├── server.js                    # Athos (SCRUM-213): Express endpoints (/api/ages, /api/siege/resolve, catalog, match)
 ├── data/
-│   └── aoe4Data.js              # Athos (SCRUM-209): Civ rosters, counter matrix, building HP/armor profiles, siege rush models
+│   └── aoe4Data.js              # Athos (SCRUM-213): Multi-age staged scenarios, building catalogs (HP/armor), siege combat formula
 ├── public/
-│   ├── index.html               # Porthos (SCRUM-210): Age stage switcher, interactive siege crush arena, building renderers
-│   ├── styles.css               # Porthos (SCRUM-210): Medieval aesthetics, rubble particle CSS, health bars, squad animations
-│   ├── audio.js                 # Aramis (SCRUM-211): Procedural Web Audio synth (siege impacts, rubble crumble, march cadence)
-│   └── app.js                   # Aramis (SCRUM-211): Squad movement loop, dynamic building crush interaction, resource particle FX
-├── cloudbuild.yaml              # Preserved CI/CD deployment configuration
-└── README.md                    # Project overview & quickstart
+│   ├── index.html               # Porthos (SCRUM-214): Siege arena viewport, building cards with SVG/HP bars, squad visualizers
+│   ├── styles.css               # Porthos (SCRUM-214): Medieval battlefield arena, rubble collapse FX, squad march CSS, resource flows
+│   ├── audio.js                 # Aramis (SCRUM-215): Web Audio siege effects (rams, crumbling masonry, battle horns, resource chime)
+│   └── app.js                   # Aramis (SCRUM-215): Dynamic building click-to-crush engine, squad animation loop, age progression
+├── cloudbuild.yaml              # CI/CD deployment configuration (preserved)
+└── README.md                    # Project documentation (preserved)
 ```
 
 ## 3. REST API Endpoints (`server.js` & `data/aoe4Data.js`)
-- `GET api/civs`: Civ roster with playstyle, crest, color, specialties.
-- `GET api/civs/:id`: Detailed civilization profile.
-- `GET api/catalog/:age`: Catalog of units, buildings, and building stats for the requested age.
-- `POST api/match/start`: Start match `{ playerCiv, difficulty, opponentCiv }` -> `{ matchId, playerCiv, opponentCiv, startingAge: 1 }`.
-- `POST api/match/rush-crush`: Evaluate or process interactive rush crush action:
-  - Request: `{ matchId, age, targetBuildingId, attackingSquad: { unitType, count }, siegeWeapon: string|null }`
-  - Response: `{ damageDealt, buildingDestroyed, remainingHp, maxHp, rubbleDrop: { wood, gold, stone }, feedback }`
-- `POST api/evaluate`: Evaluate age orders with villager eco, squad composition, tech, and destroyed rush targets.
-- `GET api/leaderboard`: High scores and siege statistics.
+- `GET api/civs`: Civilization roster with metadata, crest, and playstyles.
+- `GET api/catalog/:age`: Units, upgrades, and counter matrix for Age 1–4.
+- `GET api/ages`: Multi-age stage descriptions, age objectives, landmark targets, and default defensive buildings per age.
+- `POST api/match/start`: Starts match `{ playerCiv, difficulty, opponentCiv }` -> `{ matchId, playerCiv, opponentCiv, startingAge: 1 }`.
+- `POST api/siege/resolve`: Resolves click-to-crush or full rush assault against enemy structures:
+  - **Request**: `{ matchId, age, targetBuildingId, squadComposition: [{ unitType, count }], siegeWeapon }`
+  - **Response**: `{ damageDealt, buildingDestroyed, remainingHp, maxHp, rubbleReward: { wood, gold, stone }, statusMessage, tacticalRating }`
+- `POST api/evaluate`: Comprehensive evaluation of age macro, villager allocation, tech choices, and siege rush score.
+- `GET api/leaderboard`: High scores, siege rush masteries, and tactical ratings.
 
-## 4. Key DOM IDs, CSS Classes & Script Load Order
-- **Script load order in `public/index.html`**:
+## 4. UI Elements, DOM IDs & CSS Contracts
+- **Script Load Order in `public/index.html`**:
   1. `<script src="audio.js"></script>`
   2. `<script src="app.js"></script>`
-- **Core Existing DOM IDs (Preserve)**:
+- **Preserved Core DOM IDs**:
   - `#playerCivSelect`, `#difficultySelect`, `#btnStartMatch`, `#btnRandomOpponent`, `#totalScoreBadge`, `#soundToggleBtn`
-  - `#matchBanner`, `#playerCivBadge`, `#opponentCivBadge`, `#currentAgeDisplay`
   - `#ageNavTimeline` (`#timelineAge1`, `#timelineAge2`, `#timelineAge3`, `#timelineAge4`)
-  - `#villagerEcoManager` (`#villsFood`, `#villsWood`, `#villsGold`, `#villsStone`, `#totalVillsCounter`, `#targetEcoCap`)
-  - `#decisionContainer`, `#unitSelectionBoard`, `#buildingSelectionBoard`, `#upgradeSelectionBoard`, `#destroyFocusBoard`
-  - `#btnLockInAgeChoices`, `#evaluationModal`, `#evalScoreText`, `#btnNextAge`, `#flashcardModal`, `#modalOverlay`
-- **New Interactive Siege & Squad Dynamic DOM Elements**:
-  - `#siegeArena`: Interactive battlefield container displaying target opponent buildings and marching squads.
-  - `#buildingCrushGallery`: Grid displaying target opponent buildings with SVG graphics, health bar (`.hp-bar`, `.hp-fill`), and click-to-crush action (`.crush-target-card`).
-  - `#armySquadCanvas` or `#armySquadContainer`: Visual field displaying marching squad formations (e.g., Spearmen, Archers, Rams) with weapon animation.
-  - `#resourceFlowContainer`: Overlay container for floating resource particle gains (`+150 Wood`, `+100 Gold` upon building crush).
-  - `#crushStatusBanner`: Live feedback text displaying siege damage dealt and rubble collected.
+  - `#villagerEcoManager`, `#decisionContainer`, `#btnLockInAgeChoices`, `#evaluationModal`, `#btnNextAge`
+- **Dynamic Sprint 2.0 Battlefield & Siege DOM IDs**:
+  - `#siegeArena`: Dynamic tactical battlefield arena viewport.
+  - `#enemyDefensiveGrid`: Container holding enemy target buildings (`.crush-target-building`).
+  - `#armySquadViewport`: Canvas/DOM container holding animated unit formations marching and attacking.
+  - `#resourceFlowContainer`: Overlay container for floating resource particle bursts (`+150 Wood`, `+100 Gold`).
+  - `#siegeActionHUD`: Rush action controls (e.g., `#btnAssaultBuilding`, `#btnRallySquad`, `#siegeDamageLog`).
+  - Building Card elements: `.building-svg-box`, `.hp-bar`, `.hp-fill`, `.rubble-debris-effect`.
 
 ## 5. JavaScript Interface Contracts
-- **Audio (`audio.js`)**:
-  - `window.AoEAudio = { init(), playMarch(), playSelect(), playEvaluate(score), playVictory(), playDefeat(), playCrushImpact(), playBuildingCollapse(), playResourceCollect(), toggleMute() }`
-- **Client App State & Game Loop (`app.js`)**:
-  - `state.activeBuildings`: Map/Array of crushable buildings with `{ id, name, type, hp, maxHp, armor, destroyed, svgKey }`
-  - `state.armySquad`: Active squad composition `{ unitType, count, speed, formation }` marching towards target.
-  - `crushBuilding(buildingId)`: Sends attack payload, decrements building HP, triggers rubble shake/collapse animation, triggers resource float particles (`+Wood`, `+Gold`), and calls `AoEAudio.playCrushImpact()`.
-  - Subpath-safe fetch: strictly `fetch('api/match/rush-crush')` and `fetch('api/...')`.
+- **Audio Synthesizer (`public/audio.js`)**:
+  - `window.AoEAudio = { init(), playMarch(), playSelect(), playEvaluate(score), playVictory(), playDefeat(), playCrushImpact(), playBuildingCollapse(), playResourceCollect(), playWarHorn(), toggleMute() }`
+- **Client App State & Game Loop (`public/app.js`)**:
+  - `state.currentAge`: 1 | 2 | 3 | 4
+  - `state.activeBuildings`: Array of crushable structures with HP, maxHp, armor, destroyed status, and SVG template key.
+  - `state.playerSquad`: Squad units assigned to rush (e.g. Spearmen, Longbows, Battering Rams).
+  - `handleBuildingCrush(buildingId)`: Attacks chosen building, invokes `POST api/siege/resolve`, triggers crush rubble animation, plays `playCrushImpact()`/`playBuildingCollapse()`, and spawns floating resource rewards.
+  - `renderBattlefieldSquads()`: Visualizes squad formations with keyframe attack/marching animations.
+  - `loadAgeStage(ageNumber)`: Updates battlefield targets, unlocks siege options, and switches age stage seamlessly.
 
-## 6. Task-to-File Mapping & Parallel Waves
+## 6. Task-to-File Mapping & Parallel Waves (Sprint 2.0)
 | Task Key | Description | Target Files | Wave |
 |---|---|---|---|
-| **SCRUM-209** | Dynamic Age Progression, Siege Rush Models & Combat Engine | `server.js`, `data/aoe4Data.js` | Wave 1 (Parallel) |
-| **SCRUM-210** | Medieval Building Renderers, Age Stage Switcher & Siege Destruction UI | `public/index.html`, `public/styles.css` | Wave 1 (Parallel) |
-| **SCRUM-211** | Animated Army Squads, Resource Flow FX & Rush Crush Game Loop | `public/audio.js`, `public/app.js` | Wave 2 |
+| **SCRUM-213** | Multi-Age Staged Scenarios & Interactive Siege Rush Resolution Engine | `server.js`, `data/aoe4Data.js` | Wave 1 (Parallel) |
+| **SCRUM-214** | Siege Rush Battlefield Arena, Building Destruction FX, & Visual Squads | `public/index.html`, `public/styles.css` | Wave 1 (Parallel) |
+| **SCRUM-215** | Interactive Building Crush Engine, Animated Squads, & Audio FX | `public/app.js`, `public/audio.js` | Wave 2 |
+| **SCRUM-211** | Game Client: Animated Army Squads, Resource Flow FX & Rush Crush Loop | `public/app.js`, `public/audio.js` | Wave 2 |
