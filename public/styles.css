@@ -65,6 +65,57 @@ body.medieval-theme {
 }
 
 /* ===================================================================
+   FLOATING RESOURCE FLOW PARTICLES CONTAINER
+   =================================================================== */
+
+.resource-flow-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+  overflow: hidden;
+}
+
+.floating-res-particle {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 2px 4px #000, 0 0 10px var(--gold-glow);
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(18, 12, 8, 0.85);
+  border: 1px solid var(--gold-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  animation: floatUpFade 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes floatUpFade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -20px) scale(1.15);
+  }
+  80% {
+    opacity: 0.9;
+    transform: translate(-50%, -70px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -100px) scale(0.85);
+  }
+}
+
+/* ===================================================================
    HEADER & WAR ROOM TITLE
    =================================================================== */
 
@@ -446,7 +497,7 @@ body.medieval-theme {
 }
 
 /* ===================================================================
-   AGE PROGRESSION TIMELINE NAV
+   AGE PROGRESSION TIMELINE NAV & STAGE SWITCHER
    =================================================================== */
 
 .age-timeline {
@@ -456,6 +507,30 @@ body.medieval-theme {
   border-radius: var(--border-radius-md);
   padding: 16px 24px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+}
+
+.timeline-header-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.timeline-badge {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 900;
+  color: #1a0e03;
+  background: var(--gold-primary);
+  padding: 2px 8px;
+  border-radius: 3px;
+  letter-spacing: 1px;
+}
+
+.timeline-hint {
+  font-size: 0.85rem;
+  color: var(--parchment-deep);
+  font-style: italic;
 }
 
 .timeline-steps {
@@ -474,8 +549,16 @@ body.medieval-theme {
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(223, 173, 54, 0.2);
   border-radius: var(--border-radius-sm);
-  transition: all 0.2s ease;
+  transition: all 0.25s ease;
   opacity: 0.6;
+  cursor: pointer;
+  user-select: none;
+}
+
+.timeline-step:hover {
+  opacity: 0.85;
+  border-color: var(--gold-glow);
+  transform: translateY(-2px);
 }
 
 .timeline-step.active {
@@ -503,6 +586,7 @@ body.medieval-theme {
   font-weight: 900;
   font-size: 1.1rem;
   color: var(--gold-primary);
+  flex-shrink: 0;
 }
 
 .timeline-step.active .step-marker {
@@ -536,6 +620,434 @@ body.medieval-theme {
 
 .timeline-step.active .step-status {
   color: var(--gold-glow);
+}
+
+/* ===================================================================
+   INTERACTIVE SIEGE CRUSH ARENA (#siegeArena)
+   =================================================================== */
+
+.siege-arena-section {
+  background: 
+    linear-gradient(180deg, rgba(244, 236, 216, 0.98) 0%, rgba(220, 201, 168, 0.98) 100%),
+    repeating-linear-gradient(45deg, rgba(74, 46, 18, 0.03) 0px, rgba(74, 46, 18, 0.03) 2px, transparent 2px, transparent 8px);
+  border: 3px solid var(--gold-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7), inset 0 0 20px rgba(184, 138, 42, 0.2);
+}
+
+.siege-arena-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.crush-status-banner {
+  background: linear-gradient(180deg, #2b1f18 0%, #150f0c 100%);
+  border: 2px solid var(--gold-primary);
+  border-radius: var(--border-radius-sm);
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.crush-status-banner .banner-icon {
+  font-size: 1.4rem;
+  filter: drop-shadow(0 0 6px var(--gold-glow));
+}
+
+.crush-status-banner .banner-text {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--gold-glow);
+  letter-spacing: 0.5px;
+}
+
+/* ===================================================================
+   MARCHING ARMY SQUAD FORMATION VISUALIZER (#armySquadContainer)
+   =================================================================== */
+
+.army-squad-container {
+  background: linear-gradient(180deg, #1f1813 0%, #110d0a 100%);
+  border: 2px solid var(--gold-border);
+  border-radius: var(--border-radius-md);
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.8);
+}
+
+.squad-ground-lane {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 8px;
+  background: repeating-linear-gradient(90deg, #8c671b 0px, #8c671b 20px, #4a350c 20px, #4a350c 40px);
+  opacity: 0.6;
+}
+
+.squad-formation-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: 16px;
+  position: relative;
+  z-index: 2;
+}
+
+.squad-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(223, 173, 54, 0.3);
+  border-radius: var(--border-radius-sm);
+  padding: 10px 16px;
+  min-width: 130px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+  animation: squadMarchBob 1.6s infinite ease-in-out;
+}
+
+.squad-unit:nth-child(2) { animation-delay: 0.2s; }
+.squad-unit:nth-child(3) { animation-delay: 0.4s; }
+.squad-unit:nth-child(4) { animation-delay: 0.6s; }
+
+.squad-unit:hover {
+  transform: translateY(-4px) scale(1.05);
+  border-color: var(--gold-glow);
+  background: rgba(223, 173, 54, 0.12);
+}
+
+@keyframes squadMarchBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.squad-icon {
+  font-size: 2rem;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+}
+
+.squad-label {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--parchment-base);
+  text-align: center;
+}
+
+.unit-weapon {
+  width: 28px;
+  height: 4px;
+  background: var(--gold-primary);
+  border-radius: 2px;
+}
+
+.spear-thrust {
+  animation: spearThrustAnim 1.2s infinite ease-in-out;
+}
+
+@keyframes spearThrustAnim {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(8px); }
+}
+
+.bow-volley {
+  background: var(--emerald-border);
+  animation: bowTensionAnim 1.4s infinite ease-in-out;
+}
+
+@keyframes bowTensionAnim {
+  0%, 100% { transform: scaleX(1); }
+  50% { transform: scaleX(1.4); }
+}
+
+.ram-hammer {
+  background: #a33b1f;
+  animation: ramSmashAnim 1.8s infinite ease-in-out;
+}
+
+@keyframes ramSmashAnim {
+  0%, 100% { transform: translateX(0); }
+  70% { transform: translateX(-6px); }
+  80% { transform: translateX(10px); }
+}
+
+.bombard-fuse {
+  background: #ff5722;
+  box-shadow: 0 0 6px #ff9800;
+  animation: fuseFlicker 0.6s infinite alternate ease-in-out;
+}
+
+@keyframes fuseFlicker {
+  0% { opacity: 0.4; }
+  100% { opacity: 1; }
+}
+
+/* ===================================================================
+   BUILDING CRUSH GALLERY (#buildingCrushGallery)
+   =================================================================== */
+
+.gallery-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.gallery-label {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: var(--crimson-royal);
+}
+
+.gallery-hint {
+  font-size: 0.85rem;
+  color: var(--parchment-sub);
+  font-style: italic;
+}
+
+.building-crush-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.crush-target-card {
+  background: #fff;
+  border: 2px solid var(--parchment-edge);
+  border-radius: var(--border-radius-md);
+  padding: 16px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+  outline: none;
+  overflow: hidden;
+}
+
+.crush-target-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--gold-primary);
+  box-shadow: 0 8px 24px rgba(223, 173, 54, 0.35);
+}
+
+.crush-target-card:focus-visible {
+  border-color: var(--gold-glow);
+  box-shadow: 0 0 0 3px rgba(223, 173, 54, 0.5);
+}
+
+.building-badge-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #fff;
+  background: var(--crimson-royal);
+  padding: 2px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--gold-primary);
+  z-index: 2;
+}
+
+.building-svg-wrapper {
+  position: relative;
+  width: 100%;
+  height: 140px;
+  background: linear-gradient(180deg, #ebdfca 0%, #dbcbac 100%);
+  border: 1px solid var(--parchment-edge);
+  border-radius: var(--border-radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.building-svg {
+  width: 110px;
+  height: 120px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  transition: transform 0.2s ease, opacity 0.5s ease;
+}
+
+.building-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.building-name {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--parchment-text);
+}
+
+.building-stat-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--parchment-sub);
+}
+
+.hp-bar-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hp-bar {
+  width: 100%;
+  height: 12px;
+  background: #3d3229;
+  border: 1px solid var(--parchment-edge);
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2bb362 0%, #1d6e3c 100%);
+  border-radius: 5px;
+  transition: width 0.35s ease, background-color 0.35s ease;
+}
+
+.hp-fill.hp-warning {
+  background: linear-gradient(90deg, #e5a11c 0%, #b86e00 100%);
+}
+
+.hp-fill.hp-critical {
+  background: linear-gradient(90deg, #e53935 0%, #8e0000 100%);
+}
+
+.hp-text {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: right;
+  color: var(--parchment-sub);
+}
+
+.btn-crush-action {
+  width: 100%;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* ===================================================================
+   DESTRUCTION, SHAKE & RUBBLE COLLAPSE CSS ANIMATIONS
+   =================================================================== */
+
+/* Violent Impact Shake */
+.crush-target-card.crush-impact {
+  animation: buildingImpactShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes buildingImpactShake {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  15% { transform: translate(-6px, -4px) rotate(-2deg); }
+  30% { transform: translate(6px, 4px) rotate(2deg); }
+  45% { transform: translate(-4px, 3px) rotate(-1.5deg); }
+  60% { transform: translate(4px, -3px) rotate(1.5deg); }
+  75% { transform: translate(-2px, 1px) rotate(-0.5deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+/* Rubble Collapse */
+.crush-target-card.building-destroyed {
+  pointer-events: none;
+  border-color: #6d1b1f !important;
+  background: #f1e1e1 !important;
+}
+
+.crush-target-card.building-destroyed .building-svg {
+  animation: rubbleCollapseAnim 1.2s cubic-bezier(0.55, 0.055, 0.675, 0.19) forwards;
+}
+
+@keyframes rubbleCollapseAnim {
+  0% {
+    transform: translateY(0) scale(1) rotate(0deg);
+    opacity: 1;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  }
+  35% {
+    transform: translateY(-8px) scale(1.05) rotate(4deg);
+    filter: brightness(2) contrast(1.5) drop-shadow(0 0 15px #ff5722);
+  }
+  70% {
+    transform: translateY(30px) scale(0.7, 0.4) rotate(-6deg);
+    opacity: 0.6;
+    filter: grayscale(0.8) contrast(1.2);
+  }
+  100% {
+    transform: translateY(45px) scale(0.5, 0.15) rotate(12deg);
+    opacity: 0.25;
+    filter: grayscale(1) blur(1px);
+  }
+}
+
+/* Rubble Blast Particle Burst Emitter */
+.rubble-blast-emitter {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.crush-target-card.crush-impact .rubble-blast-emitter::before,
+.crush-target-card.crush-impact .rubble-blast-emitter::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: rubbleBurstRing 0.55s ease-out forwards;
+}
+
+.crush-target-card.crush-impact .rubble-blast-emitter::before {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #ff9800;
+  box-shadow: 0 0 15px #ff5722;
+}
+
+.crush-target-card.crush-impact .rubble-blast-emitter::after {
+  width: 80px;
+  height: 80px;
+  border: 2px dashed #ffe599;
+  animation-delay: 0.08s;
+}
+
+@keyframes rubbleBurstRing {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.2);
+    opacity: 0;
+  }
 }
 
 /* ===================================================================
@@ -1162,6 +1674,10 @@ body.medieval-theme {
   .eval-details-grid {
     grid-template-columns: 1fr;
   }
+
+  .squad-formation-track {
+    justify-content: center;
+  }
 }
 
 @media (max-width: 580px) {
@@ -1170,6 +1686,10 @@ body.medieval-theme {
   }
 
   .card-options-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .building-crush-gallery {
     grid-template-columns: 1fr;
   }
 

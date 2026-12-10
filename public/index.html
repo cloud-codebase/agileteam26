@@ -3,13 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Age of Empires IV - Strategic Matchup Trainer & War Room</title>
+  <title>Age of Empires IV - Strategic Matchup Trainer & Siege War Room</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=MedievalSharp&family=Marcellus&display=swap" rel="stylesheet">
 </head>
 <body class="medieval-theme">
+
+  <!-- Floating Resource Flow Particle Container -->
+  <div id="resourceFlowContainer" class="resource-flow-container" aria-live="polite"></div>
 
   <!-- Medieval War Room Header -->
   <header class="war-room-header">
@@ -18,7 +21,7 @@
         <span class="crest-icon">🛡️</span>
         <div class="brand-text">
           <h1 class="game-title">Age of Empires IV</h1>
-          <p class="game-subtitle">Grand Imperial Strategic Matchup Trainer</p>
+          <p class="game-subtitle">Grand Imperial Strategic Matchup & Siege Rush Trainer</p>
         </div>
       </div>
 
@@ -121,31 +124,35 @@
       </div>
     </section>
 
-    <!-- AGE PROGRESSION TIMELINE NAV -->
+    <!-- AGE PROGRESSION TIMELINE NAV & INTERACTIVE STAGE SWITCHER -->
     <nav id="ageNavTimeline" class="age-timeline" aria-label="Age Progression Stages">
+      <div class="timeline-header-bar">
+        <span class="timeline-badge">IMPERIAL EPOCHS</span>
+        <span class="timeline-hint">Select any unlocked epoch or switch stages to formulate age-specific siege tactics:</span>
+      </div>
       <ol class="timeline-steps">
-        <li class="timeline-step active" data-age="1" id="timelineAge1">
+        <li class="timeline-step active" data-age="1" id="timelineAge1" role="button" tabindex="0" aria-label="Dark Age Stage">
           <div class="step-marker"><span class="step-roman">I</span></div>
           <div class="step-info">
             <span class="step-title">Dark Age</span>
             <span class="step-status">Active Planning</span>
           </div>
         </li>
-        <li class="timeline-step" data-age="2" id="timelineAge2">
+        <li class="timeline-step" data-age="2" id="timelineAge2" role="button" tabindex="0" aria-label="Feudal Age Stage">
           <div class="step-marker"><span class="step-roman">II</span></div>
           <div class="step-info">
             <span class="step-title">Feudal Age</span>
             <span class="step-status">Locked</span>
           </div>
         </li>
-        <li class="timeline-step" data-age="3" id="timelineAge3">
+        <li class="timeline-step" data-age="3" id="timelineAge3" role="button" tabindex="0" aria-label="Castle Age Stage">
           <div class="step-marker"><span class="step-roman">III</span></div>
           <div class="step-info">
             <span class="step-title">Castle Age</span>
             <span class="step-status">Locked</span>
           </div>
         </li>
-        <li class="timeline-step" data-age="4" id="timelineAge4">
+        <li class="timeline-step" data-age="4" id="timelineAge4" role="button" tabindex="0" aria-label="Imperial Age Stage">
           <div class="step-marker"><span class="step-roman">IV</span></div>
           <div class="step-info">
             <span class="step-title">Imperial Age</span>
@@ -154,6 +161,223 @@
         </li>
       </ol>
     </nav>
+
+    <!-- INTERACTIVE SIEGE CRUSH ARENA & BATTLEFIELD -->
+    <section id="siegeArena" class="parchment-panel siege-arena-section">
+      <div class="panel-ribbon">
+        <span class="ribbon-tail left"></span>
+        <h3 class="panel-title">Interactive Siege Crush Arena</h3>
+        <span class="ribbon-tail right"></span>
+      </div>
+
+      <div class="siege-arena-intro">
+        <p class="panel-tip">
+          Deploy your active assault squad and siege engines to demolish opposing fortifications. Click any target building below to bombard, crush, and loot strategic rubble resources!
+        </p>
+        <div id="crushStatusBanner" class="crush-status-banner">
+          <span class="banner-icon">⚔️</span>
+          <span class="banner-text">Catapults & Ram Squad primed. Choose an enemy fortification to demolish!</span>
+        </div>
+      </div>
+
+      <!-- MARCHING ARMY SQUAD FORMATION VISUALIZER -->
+      <div id="armySquadContainer" class="army-squad-container" aria-label="Marching Squad Formation">
+        <div class="squad-ground-lane"></div>
+        <div class="squad-formation-track">
+          <!-- Marching squads with weapon animations -->
+          <div class="squad-unit spear-battalion" title="Spearman Frontline">
+            <span class="squad-icon">🗡️</span>
+            <span class="squad-label">Spearmen Screen</span>
+            <div class="unit-weapon spear-thrust"></div>
+          </div>
+          <div class="squad-unit archer-battery" title="Longbow Archers">
+            <span class="squad-icon">🏹</span>
+            <span class="squad-label">Ranged Barrage</span>
+            <div class="unit-weapon bow-volley"></div>
+          </div>
+          <div class="squad-unit ram-brigade" title="Battering Ram & Siege Crew">
+            <span class="squad-icon">🪵</span>
+            <span class="squad-label">Armored Ram</span>
+            <div class="unit-weapon ram-hammer"></div>
+          </div>
+          <div class="squad-unit bombard-battery" title="Heavy Gunpowder Bombard">
+            <span class="squad-icon">💣</span>
+            <span class="squad-label">Imperial Cannon</span>
+            <div class="unit-weapon bombard-fuse"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BUILDING CRUSH GALLERY (Interactive Opponent Fortifications) -->
+      <div class="gallery-header-row">
+        <span class="gallery-label">🎯 OPPONENT FORTIFICATIONS & PRODUCTION HUBS</span>
+        <span class="gallery-hint">Click a building card to launch your siege strike:</span>
+      </div>
+
+      <div id="buildingCrushGallery" class="building-crush-gallery">
+        <!-- Building 1: Defensive Outpost / Palisade Tower -->
+        <div class="crush-target-card" data-building-id="b_outpost" data-max-hp="1000" data-hp="1000" data-armor="20" data-wood-drop="75" data-gold-drop="50" data-stone-drop="25" tabindex="0" role="button" aria-label="Demolish Outpost">
+          <div class="building-badge-pill">OUTPOST</div>
+          <div class="building-svg-wrapper">
+            <svg class="building-svg building-outpost" viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="outpostWoodGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#8b5a2b"/>
+                  <stop offset="100%" stop-color="#4a2e12"/>
+                </linearGradient>
+                <linearGradient id="roofSlateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ad2024"/>
+                  <stop offset="100%" stop-color="#5a0b0d"/>
+                </linearGradient>
+              </defs>
+              <!-- Foundation Stilt Beams -->
+              <rect x="25" y="45" width="8" height="65" fill="url(#outpostWoodGrad)" stroke="#2b1a09" stroke-width="1.5"/>
+              <rect x="67" y="45" width="8" height="65" fill="url(#outpostWoodGrad)" stroke="#2b1a09" stroke-width="1.5"/>
+              <line x1="25" y1="50" x2="75" y2="100" stroke="#3d220a" stroke-width="3"/>
+              <line x1="25" y1="100" x2="75" y2="50" stroke="#3d220a" stroke-width="3"/>
+              <!-- Watchtower Platform -->
+              <rect x="18" y="25" width="64" height="25" rx="3" fill="#6d461e" stroke="#dfad36" stroke-width="1.5"/>
+              <!-- Crenellations -->
+              <rect x="18" y="16" width="10" height="10" fill="#4a2e12"/>
+              <rect x="36" y="16" width="10" height="10" fill="#4a2e12"/>
+              <rect x="54" y="16" width="10" height="10" fill="#4a2e12"/>
+              <rect x="72" y="16" width="10" height="10" fill="#4a2e12"/>
+              <!-- Sloped Roof -->
+              <polygon points="12,18 50,0 88,18" fill="url(#roofSlateGrad)" stroke="#dfad36" stroke-width="1.5"/>
+              <!-- Arrowslit Window -->
+              <rect x="47" y="28" width="6" height="14" rx="2" fill="#130f0c" stroke="#dfad36" stroke-width="1"/>
+            </svg>
+            <div class="rubble-blast-emitter"></div>
+          </div>
+          <div class="building-info">
+            <h4 class="building-name">Forward Outpost</h4>
+            <div class="building-stat-row">
+              <span class="stat-armor">🛡️ Armor: 20</span>
+              <span class="stat-loot">🪙 Loot: 150 Res</span>
+            </div>
+            <div class="hp-bar-wrapper">
+              <div class="hp-bar">
+                <div class="hp-fill" style="width: 100%;"></div>
+              </div>
+              <span class="hp-text">1000 / 1000 HP</span>
+            </div>
+          </div>
+          <button type="button" class="btn-royal btn-sm btn-crush-action">
+            <span>🔥</span> Bombard Outpost
+          </button>
+        </div>
+
+        <!-- Building 2: Cavalry Stables / Production Landmark -->
+        <div class="crush-target-card" data-building-id="b_stables" data-max-hp="1800" data-hp="1800" data-armor="35" data-wood-drop="150" data-gold-drop="100" data-stone-drop="50" tabindex="0" role="button" aria-label="Demolish Stables">
+          <div class="building-badge-pill">PRODUCTION</div>
+          <div class="building-svg-wrapper">
+            <svg class="building-svg building-stables" viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="stablesWallGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#b88a2a"/>
+                  <stop offset="50%" stop-color="#e3d2b2"/>
+                  <stop offset="100%" stop-color="#8c671b"/>
+                </linearGradient>
+                <linearGradient id="thatchRoofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#c99738"/>
+                  <stop offset="100%" stop-color="#735017"/>
+                </linearGradient>
+              </defs>
+              <!-- Stone Foundation -->
+              <rect x="10" y="85" width="80" height="25" rx="2" fill="#524a42" stroke="#2a1f14" stroke-width="1.5"/>
+              <!-- Wooden Stable Hall -->
+              <rect x="15" y="45" width="70" height="42" fill="url(#stablesWallGrad)" stroke="#4a2e12" stroke-width="1.5"/>
+              <!-- Stable Barn Door -->
+              <path d="M 38 87 L 38 58 Q 50 50 62 58 L 62 87 Z" fill="#38210d" stroke="#dfad36" stroke-width="1.5"/>
+              <line x1="38" y1="87" x2="62" y2="58" stroke="#dfad36" stroke-width="1"/>
+              <line x1="62" y1="87" x2="38" y2="58" stroke="#dfad36" stroke-width="1"/>
+              <!-- Broad Barn Roof -->
+              <polygon points="5,48 50,15 95,48" fill="url(#thatchRoofGrad)" stroke="#ffe599" stroke-width="1.5"/>
+              <!-- Stall Windows -->
+              <rect x="20" y="55" width="10" height="12" fill="#130f0c" stroke="#4a2e12"/>
+              <rect x="70" y="55" width="10" height="12" fill="#130f0c" stroke="#4a2e12"/>
+              <!-- Horse Emblem Banner -->
+              <circle cx="50" cy="36" r="7" fill="#ad2024" stroke="#dfad36" stroke-width="1"/>
+              <text x="50" y="40" font-size="9" text-anchor="middle" fill="#fff">🐎</text>
+            </svg>
+            <div class="rubble-blast-emitter"></div>
+          </div>
+          <div class="building-info">
+            <h4 class="building-name">Royal Stables</h4>
+            <div class="building-stat-row">
+              <span class="stat-armor">🛡️ Armor: 35</span>
+              <span class="stat-loot">🪙 Loot: 300 Res</span>
+            </div>
+            <div class="hp-bar-wrapper">
+              <div class="hp-bar">
+                <div class="hp-fill" style="width: 100%;"></div>
+              </div>
+              <span class="hp-text">1800 / 1800 HP</span>
+            </div>
+          </div>
+          <button type="button" class="btn-royal btn-sm btn-crush-action">
+            <span>🔥</span> Ram Stables
+          </button>
+        </div>
+
+        <!-- Building 3: Fortified Stone Keep / Citadel -->
+        <div class="crush-target-card" data-building-id="b_keep" data-max-hp="3000" data-hp="3000" data-armor="50" data-wood-drop="200" data-gold-drop="200" data-stone-drop="150" tabindex="0" role="button" aria-label="Demolish Keep">
+          <div class="building-badge-pill">FORTRESS</div>
+          <div class="building-svg-wrapper">
+            <svg class="building-svg building-keep" viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="keepStoneGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#4a4f56"/>
+                  <stop offset="50%" stop-color="#8c959f"/>
+                  <stop offset="100%" stop-color="#3a3e43"/>
+                </linearGradient>
+                <linearGradient id="keepRoofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#1d4b73"/>
+                  <stop offset="100%" stop-color="#0e263c"/>
+                </linearGradient>
+              </defs>
+              <!-- Center Keep Bastion -->
+              <rect x="24" y="32" width="52" height="78" fill="url(#keepStoneGrad)" stroke="#1a1c1e" stroke-width="2"/>
+              <!-- Flanking Left Tower -->
+              <rect x="10" y="44" width="20" height="66" fill="url(#keepStoneGrad)" stroke="#1a1c1e" stroke-width="1.5"/>
+              <polygon points="8,44 20,24 32,44" fill="url(#keepRoofGrad)" stroke="#dfad36" stroke-width="1"/>
+              <!-- Flanking Right Tower -->
+              <rect x="70" y="44" width="20" height="66" fill="url(#keepStoneGrad)" stroke="#1a1c1e" stroke-width="1.5"/>
+              <polygon points="68,44 80,24 92,44" fill="url(#keepRoofGrad)" stroke="#dfad36" stroke-width="1"/>
+              <!-- Main Keep Battlements & Roof Spire -->
+              <polygon points="20,32 50,8 80,32" fill="url(#keepRoofGrad)" stroke="#dfad36" stroke-width="2"/>
+              <!-- Keep Portcullis Gate -->
+              <rect x="42" y="80" width="16" height="30" rx="2" fill="#130f0c" stroke="#b88a2a" stroke-width="2"/>
+              <line x1="42" y1="88" x2="58" y2="88" stroke="#735017" stroke-width="1.5"/>
+              <line x1="42" y1="96" x2="58" y2="96" stroke="#735017" stroke-width="1.5"/>
+              <line x1="42" y1="104" x2="58" y2="104" stroke="#735017" stroke-width="1.5"/>
+              <!-- Arrow slits -->
+              <rect x="48" y="42" width="4" height="12" fill="#130f0c"/>
+              <rect x="48" y="60" width="4" height="12" fill="#130f0c"/>
+              <rect x="18" y="60" width="4" height="10" fill="#130f0c"/>
+              <rect x="78" y="60" width="4" height="10" fill="#130f0c"/>
+            </svg>
+            <div class="rubble-blast-emitter"></div>
+          </div>
+          <div class="building-info">
+            <h4 class="building-name">Imperial Keep</h4>
+            <div class="building-stat-row">
+              <span class="stat-armor">🛡️ Armor: 50</span>
+              <span class="stat-loot">🪙 Loot: 550 Res</span>
+            </div>
+            <div class="hp-bar-wrapper">
+              <div class="hp-bar">
+                <div class="hp-fill" style="width: 100%;"></div>
+              </div>
+              <span class="hp-text">3000 / 3000 HP</span>
+            </div>
+          </div>
+          <button type="button" class="btn-royal btn-sm btn-crush-action">
+            <span>💣</span> Bombard Citadel
+          </button>
+        </div>
+      </div>
+    </section>
 
     <!-- TACTICAL PLANNING ARENA -->
     <div class="war-room-arena">
