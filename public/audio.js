@@ -39,7 +39,7 @@
     },
 
     /**
-     * Royal war horn / clarion call for match start or age advancement
+     * Royal war horn / clarion call for match start, rally, or age advancement
      */
     playWarHorn: function () {
       if (isMuted) return;
@@ -156,7 +156,7 @@
 
       const now = ctx.currentTime;
 
-      // 1. Heavy bass boom / seismic impact oscillator
+      // 1. Heavy bass boom / seismic impact oscillator (ram thud)
       const bassOsc = ctx.createOscillator();
       const bassGain = ctx.createGain();
       bassOsc.type = 'triangle';
@@ -293,7 +293,7 @@
 
     /**
      * Procedural Resource Collect Chime
-     * Bright dual bell chime arpeggio triggered when plundering rubble
+     * Bright dual bell chime arpeggio triggered when plundering rubble (+Food/+Wood/+Gold/+Stone)
      */
     playResourceCollect: function () {
       if (isMuted) return;
@@ -301,10 +301,10 @@
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      // Bright major ascending chime: E5 -> G#5 -> B5 (triad)
-      const pitches = [659.25, 830.61, 987.77];
+      // Bright major ascending chime: E5 -> G#5 -> B5 -> E6
+      const pitches = [659.25, 830.61, 987.77, 1318.51];
       pitches.forEach((freq, idx) => {
-        const t = now + idx * 0.07;
+        const t = now + idx * 0.06;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
 
