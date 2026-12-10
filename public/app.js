@@ -5,12 +5,12 @@
  *  - Dynamic unit, building, and upgrade tactical catalogs
  *  - Villager economic steppers with auto-percentages and target caps
  *  - Interactive card toggles for unit comps, landmarks, and assault focus
- *  - Interactive Building Crush Engine (POST api/match/rush-crush) with health bar tracking
+ *  - Interactive Building Crush Engine (POST api/siege/resolve & POST api/match/rush-crush) with health bar tracking
  *  - Animated Marching Army Squads & weapon flourish combat states
  *  - Floating Resource Flow particle animations (+Wood, +Gold, +Stone)
  *  - Procedural Web Audio integration (siege impacts, crumbling masonry, resource chimes)
  *  - Tactical evaluation submission (POST api/evaluate) with feedback breakdown
- *  - 4-Age progression timeline synchronization
+ *  - 4-Age progression timeline synchronization and multi-age stage switching
  *  - 3D strategy flashcard memory loop with flip animations
  *  - High score tally and leaderboard retrieval
  *  - Strictly relative api requests (e.g., fetch('api/...')) for subpath safety
@@ -26,6 +26,7 @@
     opponentCiv: 'french',
     difficulty: 'normal',
     currentAge: 1,
+    unlockedMaxAge: 1,
     totalScore: 0,
     scoresByAge: {},
     isMuted: false,
@@ -35,11 +36,8 @@
     selectedFocus: null,
     destroyedBuildingsCount: 0,
     rubbleLoot: { wood: 0, gold: 0, stone: 0 },
-    activeBuildings: {
-      b_outpost: { id: 'b_outpost', name: 'Forward Outpost', hp: 1000, maxHp: 1000, armor: 20, woodDrop: 75, goldDrop: 50, stoneDrop: 25, destroyed: false },
-      b_stables: { id: 'b_stables', name: 'Royal Stables', hp: 1800, maxHp: 1800, armor: 35, woodDrop: 150, goldDrop: 100, stoneDrop: 50, destroyed: false },
-      b_keep: { id: 'b_keep', name: 'Imperial Keep', hp: 3000, maxHp: 3000, armor: 50, woodDrop: 200, goldDrop: 200, stoneDrop: 150, destroyed: false }
-    },
+    activeBuildings: {},
+    stagesData: {},
     flashcards: [
       {
         question: 'How do English Longbowmen effectively counter French Royal Knights in Feudal Age?',
@@ -197,6 +195,115 @@
     }
   };
 
+  // Stage Building Templates for Dynamic Age Rendering
+  const STAGE_BUILDING_PRESETS = {
+    1: [
+      { id: 'b_outpost', name: 'Forward Wood Outpost', maxHp: 1000, armor: 20, woodDrop: 75, goldDrop: 50, stoneDrop: 25, badge: 'OUTPOST', svgClass: 'building-outpost', actionText: 'Bombard Outpost', actionIcon: '🔥' },
+      { id: 'b_gate', name: 'Palisade Frontier Gate', maxHp: 1250, armor: 25, woodDrop: 100, goldDrop: 40, stoneDrop: 20, badge: 'GATEWAY', svgClass: 'building-outpost', actionText: 'Torch Gate', actionIcon: '🪵' }
+    ],
+    2: [
+      { id: 'b_outpost', name: 'Arrowslit Outpost', maxHp: 1200, armor: 25, woodDrop: 100, goldDrop: 60, stoneDrop: 30, badge: 'OUTPOST', svgClass: 'building-outpost', actionText: 'Bombard Outpost', actionIcon: '🔥' },
+      { id: 'b_stables', name: 'Royal Stables', maxHp: 1800, armor: 35, woodDrop: 150, goldDrop: 100, stoneDrop: 50, badge: 'PRODUCTION', svgClass: 'building-stables', actionText: 'Ram Stables', actionIcon: '🔥' },
+      { id: 'b_tc', name: 'Feudal Town Center', maxHp: 2400, armor: 40, woodDrop: 180, goldDrop: 120, stoneDrop: 80, badge: 'TOWN CENTER', svgClass: 'building-stables', actionText: 'Assault Center', actionIcon: '⚔️' }
+    ],
+    3: [
+      { id: 'b_stables', name: 'Armory Workshop', maxHp: 2000, armor: 40, woodDrop: 160, goldDrop: 120, stoneDrop: 60, badge: 'PRODUCTION', svgClass: 'building-stables', actionText: 'Ram Workshop', actionIcon: '🔥' },
+      { id: 'b_keep', name: 'Imperial Keep', maxHp: 3000, armor: 50, woodDrop: 200, goldDrop: 200, stoneDrop: 150, badge: 'FORTRESS', svgClass: 'building-keep', actionText: 'Trebuchet Keep', actionIcon: '💣' },
+      { id: 'b_citadel_tc', name: 'Citadel Bastion TC', maxHp: 3500, armor: 55, woodDrop: 220, goldDrop: 180, stoneDrop: 140, badge: 'HEADQUARTERS', svgClass: 'building-keep', actionText: 'Breach Bastion', actionIcon: '⚙️' }
+    ],
+    4: [
+      { id: 'b_keep', name: 'Spasskaya Bastion Keep', maxHp: 4000, armor: 60, woodDrop: 250, goldDrop: 250, stoneDrop: 200, badge: 'FORTRESS', svgClass: 'building-keep', actionText: 'Bombard Keep', actionIcon: '💣' },
+      { id: 'b_wonder', name: 'Wonder of the World', maxHp: 5000, armor: 70, woodDrop: 400, goldDrop: 400, stoneDrop: 300, badge: 'WONDER', svgClass: 'building-keep', actionText: 'Annihilate Wonder', actionIcon: '💥' }
+    ]
+  };
+
+  // SVG Markup Templates for Building Archetypes
+  function getBuildingSvgMarkup(svgClass) {
+    if (svgClass.includes('stables')) {
+      return `
+        <svg class="building-svg ${svgClass}" viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="stablesWallGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#b88a2a"/>
+              <stop offset="50%" stop-color="#e3d2b2"/>
+              <stop offset="100%" stop-color="#8c671b"/>
+            </linearGradient>
+            <linearGradient id="thatchRoofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#c99738"/>
+              <stop offset="100%" stop-color="#735017"/>
+            </linearGradient>
+          </defs>
+          <rect x="10" y="85" width="80" height="25" rx="2" fill="#524a42" stroke="#2a1f14" stroke-width="1.5"/>
+          <rect x="15" y="45" width="70" height="42" fill="url(#stablesWallGrad)" stroke="#4a2e12" stroke-width="1.5"/>
+          <path d="M 38 87 L 38 58 Q 50 50 62 58 L 62 87 Z" fill="#38210d" stroke="#dfad36" stroke-width="1.5"/>
+          <line x1="38" y1="87" x2="62" y2="58" stroke="#dfad36" stroke-width="1"/>
+          <line x1="62" y1="87" x2="38" y2="58" stroke="#dfad36" stroke-width="1"/>
+          <polygon points="5,48 50,15 95,48" fill="url(#thatchRoofGrad)" stroke="#ffe599" stroke-width="1.5"/>
+          <rect x="20" y="55" width="10" height="12" fill="#130f0c" stroke="#4a2e12"/>
+          <rect x="70" y="55" width="10" height="12" fill="#130f0c" stroke="#4a2e12"/>
+          <circle cx="50" cy="36" r="7" fill="#ad2024" stroke="#dfad36" stroke-width="1"/>
+          <text x="50" y="40" font-size="9" text-anchor="middle" fill="#fff">🐎</text>
+        </svg>
+      `;
+    }
+
+    if (svgClass.includes('keep') || svgClass.includes('wonder')) {
+      return `
+        <svg class="building-svg ${svgClass}" viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="keepStoneGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4a4f56"/>
+              <stop offset="50%" stop-color="#8c959f"/>
+              <stop offset="100%" stop-color="#3a3e43"/>
+            </linearGradient>
+            <linearGradient id="keepRoofGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#1d4b73"/>
+              <stop offset="100%" stop-color="#0e263c"/>
+            </linearGradient>
+          </defs>
+          <rect x="24" y="32" width="52" height="78" fill="url(#keepStoneGrad)" stroke="#1a1c1e" stroke-width="2"/>
+          <rect x="10" y="44" width="20" height="66" fill="url(#keepStoneGrad)" stroke="#1a1c1e" stroke-width="1.5"/>
+          <polygon points="8,44 20,24 32,44" fill="url(#keepRoofGrad)" stroke="#dfad36" stroke-width="1"/>
+          <rect x="70" y="44" width="20" height="66" fill="url(#keepStoneGrad)" stroke="#1a1c1e" stroke-width="1.5"/>
+          <polygon points="68,44 80,24 92,44" fill="url(#keepRoofGrad)" stroke="#dfad36" stroke-width="1"/>
+          <polygon points="20,32 50,8 80,32" fill="url(#keepRoofGrad)" stroke="#dfad36" stroke-width="2"/>
+          <rect x="42" y="80" width="16" height="30" rx="2" fill="#130f0c" stroke="#b88a2a" stroke-width="2"/>
+          <rect x="48" y="42" width="4" height="12" fill="#130f0c"/>
+          <rect x="48" y="60" width="4" height="12" fill="#130f0c"/>
+          <rect x="18" y="60" width="4" height="10" fill="#130f0c"/>
+          <rect x="78" y="60" width="4" height="10" fill="#130f0c"/>
+        </svg>
+      `;
+    }
+
+    // Default Outpost / Watchtower SVG
+    return `
+      <svg class="building-svg ${svgClass}" viewBox="0 0 100 120" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="outpostWoodGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#8b5a2b"/>
+            <stop offset="100%" stop-color="#4a2e12"/>
+          </linearGradient>
+          <linearGradient id="roofSlateGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ad2024"/>
+            <stop offset="100%" stop-color="#5a0b0d"/>
+          </linearGradient>
+        </defs>
+        <rect x="25" y="45" width="8" height="65" fill="url(#outpostWoodGrad)" stroke="#2b1a09" stroke-width="1.5"/>
+        <rect x="67" y="45" width="8" height="65" fill="url(#outpostWoodGrad)" stroke="#2b1a09" stroke-width="1.5"/>
+        <line x1="25" y1="50" x2="75" y2="100" stroke="#3d220a" stroke-width="3"/>
+        <line x1="25" y1="100" x2="75" y2="50" stroke="#3d220a" stroke-width="3"/>
+        <rect x="18" y="25" width="64" height="25" rx="3" fill="#6d461e" stroke="#dfad36" stroke-width="1.5"/>
+        <rect x="18" y="16" width="10" height="10" fill="#4a2e12"/>
+        <rect x="36" y="16" width="10" height="10" fill="#4a2e12"/>
+        <rect x="54" y="16" width="10" height="10" fill="#4a2e12"/>
+        <rect x="72" y="16" width="10" height="10" fill="#4a2e12"/>
+        <polygon points="12,18 50,0 88,18" fill="url(#roofSlateGrad)" stroke="#dfad36" stroke-width="1.5"/>
+        <rect x="47" y="28" width="6" height="14" rx="2" fill="#130f0c" stroke="#dfad36" stroke-width="1"/>
+      </svg>
+    `;
+  }
+
   // DOM Elements Cache
   const DOM = {};
 
@@ -312,7 +419,7 @@
     particle.innerHTML = `<span>${icon}</span> <span>${text}</span>`;
 
     // Position at given coordinates or center of viewport
-    const leftPos = typeof x === 'number' ? Math.max(40, Math.min(window.innerWidth - 120, x)) : window.innerWidth / 2;
+    const leftPos = typeof x === 'number' ? Math.max(40, Math.min(window.innerWidth - 140, x)) : window.innerWidth / 2;
     const topPos = typeof y === 'number' ? Math.max(60, Math.min(window.innerHeight - 80, y)) : window.innerHeight / 2;
 
     particle.style.left = `${leftPos}px`;
@@ -340,7 +447,7 @@
     });
   }
 
-  // Interactive Building Crush Handler
+  // Interactive Building Crush Handler (Uses POST api/siege/resolve with fallback to api/match/rush-crush)
   async function handleBuildingCrush(buildingCardElement, event) {
     if (!buildingCardElement || buildingCardElement.classList.contains('building-destroyed')) {
       return;
@@ -376,43 +483,79 @@
     buildingCardElement.classList.add('crush-impact');
 
     // Determine attacking squad from selected state or fallback
-    const squadUnit = state.selectedUnits.size > 0 ? Array.from(state.selectedUnits)[0] : 'spearman';
-    const siegeEngine = state.currentAge >= 3 ? 'trebuchet' : (state.currentAge >= 2 ? 'battering_ram' : null);
+    const squadUnits = state.selectedUnits.size > 0
+      ? Array.from(state.selectedUnits).map(u => ({ unitType: u, count: 8 }))
+      : [{ unitType: 'spearman', count: 12 }];
 
-    const payload = {
-      matchId: state.matchId,
-      age: state.currentAge,
-      targetBuildingId: bId.replace(/^b_/, ''), // match server catalog IDs (outpost, stables, keep)
-      attackingSquad: { unitType: squadUnit, count: 12 },
-      siegeWeapon: siegeEngine
-    };
+    const siegeEngine = state.currentAge >= 4
+      ? 'bombard'
+      : (state.currentAge >= 3 ? 'trebuchet' : (state.currentAge >= 2 ? 'battering_ram' : null));
 
     let combatResult = null;
+
+    // Try primary POST api/siege/resolve endpoint
     try {
-      combatResult = await apiFetch('api/match/rush-crush', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-      });
-    } catch (err) {
-      console.warn('Backend rush-crush failed, executing client-side simulation:', err);
-      // Client-side fallback calculation
-      const baseDmg = siegeEngine ? 600 : 350;
-      const damageDealt = Math.min(bState.hp, baseDmg);
-      const remainingHp = Math.max(0, bState.hp - damageDealt);
-      combatResult = {
-        damageDealt,
-        buildingDestroyed: remainingHp === 0,
-        remainingHp,
-        maxHp: bState.maxHp,
-        rubbleDrop: {
-          wood: remainingHp === 0 ? bState.woodDrop : Math.round(bState.woodDrop * 0.4),
-          gold: remainingHp === 0 ? bState.goldDrop : Math.round(bState.goldDrop * 0.4),
-          stone: remainingHp === 0 ? bState.stoneDrop : Math.round(bState.stoneDrop * 0.4)
-        },
-        feedback: remainingHp === 0
-          ? `💥 Collapse! ${bState.name} was razed to the ground!`
-          : `🔥 Struck ${bState.name} for ${damageDealt} siege damage!`
+      const resolvePayload = {
+        matchId: state.matchId,
+        age: state.currentAge,
+        targetBuildingId: bId,
+        squadComposition: squadUnits,
+        siegeWeapon: siegeEngine
       };
+      const res = await apiFetch('api/siege/resolve', {
+        method: 'POST',
+        body: JSON.stringify(resolvePayload)
+      });
+      combatResult = {
+        damageDealt: res.damageDealt,
+        buildingDestroyed: res.buildingDestroyed,
+        remainingHp: res.remainingHp,
+        maxHp: res.maxHp,
+        rubbleDrop: res.rubbleReward || { wood: 50, gold: 30, stone: 15 },
+        feedback: res.statusMessage || `Struck for ${res.damageDealt} siege damage!`
+      };
+    } catch (err1) {
+      console.warn('api/siege/resolve error, trying api/match/rush-crush:', err1.message);
+      try {
+        const rushPayload = {
+          matchId: state.matchId,
+          age: state.currentAge,
+          targetBuildingId: bId.replace(/^b_/, ''),
+          attackingSquad: squadUnits[0] || { unitType: 'spearman', count: 10 },
+          siegeWeapon: siegeEngine
+        };
+        const rushRes = await apiFetch('api/match/rush-crush', {
+          method: 'POST',
+          body: JSON.stringify(rushPayload)
+        });
+        combatResult = {
+          damageDealt: rushRes.damageDealt,
+          buildingDestroyed: rushRes.buildingDestroyed,
+          remainingHp: rushRes.remainingHp,
+          maxHp: rushRes.maxHp,
+          rubbleDrop: rushRes.rubbleDrop,
+          feedback: rushRes.feedback
+        };
+      } catch (err2) {
+        console.warn('Backend rush-crush failed, executing client-side simulation:', err2.message);
+        const baseDmg = siegeEngine ? 650 : 350;
+        const damageDealt = Math.min(bState.hp, baseDmg);
+        const remainingHp = Math.max(0, bState.hp - damageDealt);
+        combatResult = {
+          damageDealt,
+          buildingDestroyed: remainingHp === 0,
+          remainingHp,
+          maxHp: bState.maxHp,
+          rubbleDrop: {
+            wood: remainingHp === 0 ? bState.woodDrop : Math.round(bState.woodDrop * 0.4),
+            gold: remainingHp === 0 ? bState.goldDrop : Math.round(bState.goldDrop * 0.4),
+            stone: remainingHp === 0 ? bState.stoneDrop : Math.round(bState.stoneDrop * 0.4)
+          },
+          feedback: remainingHp === 0
+            ? `💥 Collapse! ${bState.name} was razed to the ground!`
+            : `🔥 Struck ${bState.name} for ${damageDealt} siege damage!`
+        };
+      }
     }
 
     // Update building local state
@@ -513,54 +656,86 @@
     });
   }
 
-  // Reset Siege Arena Buildings for a new match or stage
-  function resetSiegeArena() {
-    state.activeBuildings = {
-      b_outpost: { id: 'b_outpost', name: 'Forward Outpost', hp: 1000, maxHp: 1000, armor: 20, woodDrop: 75, goldDrop: 50, stoneDrop: 25, destroyed: false },
-      b_stables: { id: 'b_stables', name: 'Royal Stables', hp: 1800, maxHp: 1800, armor: 35, woodDrop: 150, goldDrop: 100, stoneDrop: 50, destroyed: false },
-      b_keep: { id: 'b_keep', name: 'Imperial Keep', hp: 3000, maxHp: 3000, armor: 50, woodDrop: 200, goldDrop: 200, stoneDrop: 150, destroyed: false }
-    };
-
+  // Dynamic Building Renderer for Staged Multi-Age Scenarios
+  function renderBuildingsForAge(age) {
     if (!DOM.buildingCrushGallery) return;
-    const cards = DOM.buildingCrushGallery.querySelectorAll('.crush-target-card');
-    cards.forEach(card => {
-      const bId = card.dataset.buildingId;
-      const bData = state.activeBuildings[bId];
-      if (!bData) return;
 
-      card.classList.remove('building-destroyed', 'crush-impact');
-      card.dataset.hp = bData.maxHp;
+    const presetList = STAGE_BUILDING_PRESETS[age] || STAGE_BUILDING_PRESETS[1];
+    DOM.buildingCrushGallery.innerHTML = '';
+    state.activeBuildings = {};
 
-      const hpFill = card.querySelector('.hp-fill');
-      if (hpFill) {
-        hpFill.style.width = '100%';
-        hpFill.classList.remove('hp-warning', 'hp-critical');
-      }
+    presetList.forEach(b => {
+      state.activeBuildings[b.id] = {
+        id: b.id,
+        name: b.name,
+        hp: b.maxHp,
+        maxHp: b.maxHp,
+        armor: b.armor,
+        woodDrop: b.woodDrop,
+        goldDrop: b.goldDrop,
+        stoneDrop: b.stoneDrop,
+        destroyed: false
+      };
 
-      const hpText = card.querySelector('.hp-text');
-      if (hpText) {
-        hpText.textContent = `${bData.maxHp} / ${bData.maxHp} HP`;
-      }
+      const card = document.createElement('div');
+      card.className = 'crush-target-card';
+      card.dataset.buildingId = b.id;
+      card.dataset.maxHp = b.maxHp;
+      card.dataset.hp = b.maxHp;
+      card.dataset.armor = b.armor;
+      card.dataset.woodDrop = b.woodDrop;
+      card.dataset.goldDrop = b.goldDrop;
+      card.dataset.stoneDrop = b.stoneDrop;
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `Demolish ${b.name}`);
 
-      const btn = card.querySelector('.btn-crush-action');
-      if (btn) {
-        btn.disabled = false;
-        if (bId === 'b_outpost') btn.innerHTML = '<span>🔥</span> Bombard Outpost';
-        else if (bId === 'b_stables') btn.innerHTML = '<span>🔥</span> Ram Stables';
-        else btn.innerHTML = '<span>💣</span> Bombard Citadel';
-      }
+      card.innerHTML = `
+        <div class="building-badge-pill">${b.badge}</div>
+        <div class="building-svg-wrapper">
+          ${getBuildingSvgMarkup(b.svgClass)}
+          <div class="rubble-blast-emitter"></div>
+        </div>
+        <div class="building-info">
+          <h4 class="building-name">${b.name}</h4>
+          <div class="building-stat-row">
+            <span class="stat-armor">🛡️ Armor: ${b.armor}</span>
+            <span class="stat-loot">🪙 Loot: ${b.woodDrop + b.goldDrop + b.stoneDrop} Res</span>
+          </div>
+          <div class="hp-bar-wrapper">
+            <div class="hp-bar">
+              <div class="hp-fill" style="width: 100%;"></div>
+            </div>
+            <span class="hp-text">${b.maxHp} / ${b.maxHp} HP</span>
+          </div>
+        </div>
+        <button type="button" class="btn-royal btn-sm btn-crush-action">
+          <span>${b.actionIcon}</span> ${b.actionText}
+        </button>
+      `;
+
+      DOM.buildingCrushGallery.appendChild(card);
     });
 
     if (DOM.crushStatusBanner) {
       const bannerText = DOM.crushStatusBanner.querySelector('.banner-text');
       if (bannerText) {
-        bannerText.textContent = 'Catapults & Ram Squad primed. Choose an enemy fortification to demolish!';
+        bannerText.textContent = `Age ${age} Siege Targets deployed. Direct your squad to bombard opposing structures!`;
       }
     }
+
+    initSiegeArena();
+  }
+
+  // Reset Siege Arena Buildings for a new match or stage
+  function resetSiegeArena(age = 1) {
+    renderBuildingsForAge(age);
   }
 
   // Villager Eco Math & Stepper Logic
   function updateVillagerEcoUI() {
+    if (!DOM.villsFood || !DOM.villsWood || !DOM.villsGold || !DOM.villsStone) return;
+
     const food = parseInt(DOM.villsFood.value, 10) || 0;
     const wood = parseInt(DOM.villsWood.value, 10) || 0;
     const gold = parseInt(DOM.villsGold.value, 10) || 0;
@@ -790,7 +965,7 @@
         stepEl.classList.add('active');
         if (statusEl) statusEl.textContent = 'Active War Planning';
       } else {
-        if (statusEl) statusEl.textContent = 'Locked';
+        if (statusEl) statusEl.textContent = ageNum <= state.unlockedMaxAge ? 'Unlocked' : 'Locked';
       }
     });
 
@@ -798,6 +973,19 @@
       const cfg = AGE_CONFIGS[activeAge] || AGE_CONFIGS[1];
       DOM.currentAgeDisplay.textContent = `Age ${activeAge} - ${cfg.title}`;
     }
+  }
+
+  // Seamless Multi-Age Stage Switching
+  function loadAgeStage(ageNumber) {
+    const targetAge = Math.min(4, Math.max(1, parseInt(ageNumber, 10)));
+    state.currentAge = targetAge;
+    if (targetAge > state.unlockedMaxAge) {
+      state.unlockedMaxAge = targetAge;
+    }
+    populateAgeDecisions(targetAge);
+    renderBuildingsForAge(targetAge);
+    updateMatchBadges();
+    safePlaySound('playMarch');
   }
 
   // Start / Reset Matchup Flow
@@ -808,6 +996,7 @@
     state.playerCiv = playerCiv;
     state.difficulty = difficulty;
     state.currentAge = 1;
+    state.unlockedMaxAge = 1;
     state.totalScore = 0;
     state.scoresByAge = {};
     state.destroyedBuildingsCount = 0;
@@ -827,7 +1016,7 @@
         state.opponentCiv = res.opponentCiv.id;
       }
     } catch (err) {
-      console.warn('Backend match start failed, falling back to local matchup simulation:', err);
+      console.warn('Backend match start failed, falling back to local matchup simulation:', err.message);
       const civKeys = Object.keys(CIV_META).filter(c => c !== playerCiv);
       state.opponentCiv = civKeys[Math.floor(Math.random() * civKeys.length)] || 'french';
       state.matchId = 'offline_match_' + Date.now();
@@ -835,7 +1024,7 @@
 
     updateMatchBadges();
     populateAgeDecisions(1);
-    resetSiegeArena();
+    renderBuildingsForAge(1);
     safePlaySound('playWarHorn');
   }
 
@@ -881,7 +1070,7 @@
         body: JSON.stringify(payload)
       });
     } catch (err) {
-      console.warn('Backend evaluate failed, executing offline evaluation algorithm:', err);
+      console.warn('Backend evaluate failed, executing offline evaluation algorithm:', err.message);
       evaluationResult = computeLocalEvaluation(payload);
     }
 
@@ -1003,11 +1192,10 @@
       return;
     }
 
-    state.currentAge += 1;
-    if (DOM.modalOverlay) DOM.modalOverlay.classList.add('hidden');
+    const nextAge = state.currentAge + 1;
+    loadAgeStage(nextAge);
 
-    populateAgeDecisions(state.currentAge);
-    resetSiegeArena();
+    if (DOM.modalOverlay) DOM.modalOverlay.classList.add('hidden');
     safePlaySound('playWarHorn');
   }
 
@@ -1144,18 +1332,17 @@
       });
     });
 
-    // Timeline Step Clicks (View previous ages or current)
+    // Timeline Step Clicks (Allow switching stages for unlocked ages)
     document.querySelectorAll('.timeline-step').forEach(step => {
       step.addEventListener('click', () => {
         const ageClicked = parseInt(step.dataset.age, 10);
-        if (ageClicked <= state.currentAge) {
-          populateAgeDecisions(ageClicked);
-          safePlaySound('playSelect');
+        if (ageClicked <= Math.max(state.currentAge, state.unlockedMaxAge)) {
+          loadAgeStage(ageClicked);
         }
       });
     });
 
-    // Wire up interactive siege arena cards
+    // Wire up initial siege arena cards
     initSiegeArena();
   }
 
@@ -1174,7 +1361,7 @@
     initDOM();
     attachEventListeners();
     updateVillagerEcoUI();
-    populateAgeDecisions(1);
+    loadAgeStage(1);
     fetchLeaderboard();
   });
 
@@ -1183,8 +1370,10 @@
     state,
     startMatch,
     handleBuildingCrush,
+    loadAgeStage,
     resetSiegeArena,
     spawnResourceParticle,
+    triggerSquadAttackFlourish,
     evaluateOrders,
     advanceToNextAge,
     openFlashcardsModal,
