@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Age of Empires IV - Strategic Matchup Trainer & War Room</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=MedievalSharp&family=Marcellus&display=swap" rel="stylesheet">
+</head>
+<body class="medieval-theme">
+
+  <!-- Medieval War Room Header -->
+  <header class="war-room-header">
+    <div class="header-inner container">
+      <div class="brand-crest">
+        <span class="crest-icon">🛡️</span>
+        <div class="brand-text">
+          <h1 class="game-title">Age of Empires IV</h1>
+          <p class="game-subtitle">Grand Imperial Strategic Matchup Trainer</p>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls -->
+      <div class="header-actions">
+        <div class="score-pill">
+          <span class="score-label">WAR RATING</span>
+          <span id="totalScoreBadge" class="score-value">0 pts</span>
+        </div>
+        <button id="soundToggleBtn" class="btn-royal btn-sm" aria-label="Toggle Audio Sound">
+          <span class="btn-icon">🔊</span> <span class="btn-text">Audio: ON</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-content container">
+
+    <!-- CIV SELECTION & MATCH SETUP BANNER -->
+    <section class="parchment-panel setup-panel" id="civSetupSection">
+      <div class="panel-ribbon">
+        <span class="ribbon-tail left"></span>
+        <h2 class="panel-title">War Council: Matchup Declaration</h2>
+        <span class="ribbon-tail right"></span>
+      </div>
+
+      <div class="setup-controls-row">
+        <div class="form-group">
+          <label for="playerCivSelect" class="heraldic-label">Your Civilization:</label>
+          <div class="select-wrapper">
+            <select id="playerCivSelect" class="heraldic-select">
+              <option value="english" selected>English Kingdom (Network of Castles, Longbows)</option>
+              <option value="french">French Kingdom (Royal Knights, Faster Tech)</option>
+              <option value="hre">Holy Roman Empire (Prelates, Aachen, Heavy Armor)</option>
+              <option value="mongols">Mongol Empire (Nomadic, Yam Network, Double Production)</option>
+              <option value="rus">Rus Grand Principality (Hunting Cabins, Golden Gate, Streltsy)</option>
+              <option value="abbasid">Abbasid Caliphate (House of Wisdom, Golden Age, Camels)</option>
+              <option value="chinese">Chinese Empire (Imperial Officials, Dynasty System, Zhuge Nu)</option>
+              <option value="delhi">Delhi Sultanate (Scholar Research, War Elephants, Sanctity)</option>
+              <option value="ottomans">Ottoman Empire (Military Schools, Great Bombard, Mehter)</option>
+              <option value="malians">Malian Empire (Pit Mines, Poison Archers, Farimba)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="difficultySelect" class="heraldic-label">Matchup Complexity:</label>
+          <div class="select-wrapper">
+            <select id="difficultySelect" class="heraldic-select">
+              <option value="normal" selected>Conqueror Simulation (Normal)</option>
+              <option value="hard">Imperial Master (Hard)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="button-group">
+          <button id="btnStartMatch" class="btn-royal btn-gilded">
+            <span class="crest-emoji">⚔️</span> Commence Matchup
+          </button>
+          <button id="btnRandomOpponent" class="btn-parchment">
+            <span class="crest-emoji">🎲</span> Randomize Rival
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE MATCHUP BANNER (Active Battlefield Header) -->
+    <section id="matchBanner" class="matchup-banner parchment-panel">
+      <div class="battlefield-clash">
+        <div class="combatant player-side">
+          <span class="combatant-tag">COMMANDER</span>
+          <div id="playerCivBadge" class="civ-shield-badge">
+            <span class="civ-emblem">🦁</span>
+            <div class="civ-details">
+              <h3 class="civ-name">English</h3>
+              <span class="civ-archetype">Defensive / Archer Mass</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="clash-center">
+          <div class="clash-swords">⚔️</div>
+          <span class="clash-vs">VERSUS</span>
+          <div class="current-age-capsule">
+            <span id="currentAgeDisplay" class="age-name">Age I - Dark Age</span>
+          </div>
+        </div>
+
+        <div class="combatant rival-side">
+          <span class="combatant-tag">OPPONENT CIV</span>
+          <div id="opponentCivBadge" class="civ-shield-badge rival">
+            <span class="civ-emblem">⚜️</span>
+            <div class="civ-details">
+              <h3 class="civ-name">French</h3>
+              <span class="civ-archetype">Cavalry Aggression</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AGE PROGRESSION TIMELINE NAV -->
+    <nav id="ageNavTimeline" class="age-timeline" aria-label="Age Progression Stages">
+      <ol class="timeline-steps">
+        <li class="timeline-step active" data-age="1" id="timelineAge1">
+          <div class="step-marker"><span class="step-roman">I</span></div>
+          <div class="step-info">
+            <span class="step-title">Dark Age</span>
+            <span class="step-status">Active Planning</span>
+          </div>
+        </li>
+        <li class="timeline-step" data-age="2" id="timelineAge2">
+          <div class="step-marker"><span class="step-roman">II</span></div>
+          <div class="step-info">
+            <span class="step-title">Feudal Age</span>
+            <span class="step-status">Locked</span>
+          </div>
+        </li>
+        <li class="timeline-step" data-age="3" id="timelineAge3">
+          <div class="step-marker"><span class="step-roman">III</span></div>
+          <div class="step-info">
+            <span class="step-title">Castle Age</span>
+            <span class="step-status">Locked</span>
+          </div>
+        </li>
+        <li class="timeline-step" data-age="4" id="timelineAge4">
+          <div class="step-marker"><span class="step-roman">IV</span></div>
+          <div class="step-info">
+            <span class="step-title">Imperial Age</span>
+            <span class="step-status">Locked</span>
+          </div>
+        </li>
+      </ol>
+    </nav>
+
+    <!-- TACTICAL PLANNING ARENA -->
+    <div class="war-room-arena">
+
+      <!-- LEFT COLUMN: ECONOMY & VILLAGER HARVEST DISTRIBUTION -->
+      <aside class="eco-column">
+        <section id="villagerEcoManager" class="parchment-panel eco-panel">
+          <div class="panel-ribbon">
+            <span class="ribbon-tail left"></span>
+            <h3 class="panel-title">Villager Economy Allocation</h3>
+            <span class="ribbon-tail right"></span>
+          </div>
+
+          <p class="panel-tip">Distribute your working population optimally for this Age's milestone goals.</p>
+
+          <div class="eco-tally-bar">
+            <span>Allocated: <strong id="totalVillsCounter">15</strong> vills</span>
+            <span class="target-cap" id="targetEcoCap">Target Cap: 15-20</span>
+          </div>
+
+          <!-- Villager Stepper Grids -->
+          <div class="resource-steppers">
+            <!-- Food -->
+            <div class="res-card food-card" data-resource="food">
+              <div class="res-header">
+                <span class="res-icon">🌾</span>
+                <span class="res-label">Food Gathering</span>
+                <span class="res-ratio" id="ratioFood">60%</span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="btn-step btn-minus" data-target="villsFood" aria-label="Decrease Food Villagers">-</button>
+                <input type="number" id="villsFood" class="vill-input" value="9" min="0" max="150" readonly>
+                <button type="button" class="btn-step btn-plus" data-target="villsFood" aria-label="Increase Food Villagers">+</button>
+              </div>
+              <span class="res-purpose">Sheep / Berries / Farms (Age Up & Troops)</span>
+            </div>
+
+            <!-- Wood -->
+            <div class="res-card wood-card" data-resource="wood">
+              <div class="res-header">
+                <span class="res-icon">🪵</span>
+                <span class="res-label">Wood Lumber</span>
+                <span class="res-ratio" id="ratioWood">27%</span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="btn-step btn-minus" data-target="villsWood" aria-label="Decrease Wood Villagers">-</button>
+                <input type="number" id="villsWood" class="vill-input" value="4" min="0" max="150" readonly>
+                <button type="button" class="btn-step btn-plus" data-target="villsWood" aria-label="Increase Wood Villagers">+</button>
+              </div>
+              <span class="res-purpose">Lumber Camps / Ranges / Siege / Houses</span>
+            </div>
+
+            <!-- Gold -->
+            <div class="res-card gold-card" data-resource="gold">
+              <div class="res-header">
+                <span class="res-icon">🪙</span>
+                <span class="res-label">Gold Mining</span>
+                <span class="res-ratio" id="ratioGold">13%</span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="btn-step btn-minus" data-target="villsGold" aria-label="Decrease Gold Villagers">-</button>
+                <input type="number" id="villsGold" class="vill-input" value="2" min="0" max="150" readonly>
+                <button type="button" class="btn-step btn-plus" data-target="villsGold" aria-label="Increase Gold Villagers">+</button>
+              </div>
+              <span class="res-purpose">Mining Vein (Landmarks, Tech & Knights)</span>
+            </div>
+
+            <!-- Stone -->
+            <div class="res-card stone-card" data-resource="stone">
+              <div class="res-header">
+                <span class="res-icon">🪨</span>
+                <span class="res-label">Stone Quarry</span>
+                <span class="res-ratio" id="ratioStone">0%</span>
+              </div>
+              <div class="stepper-controls">
+                <button type="button" class="btn-step btn-minus" data-target="villsStone" aria-label="Decrease Stone Villagers">-</button>
+                <input type="number" id="villsStone" class="vill-input" value="0" min="0" max="150" readonly>
+                <button type="button" class="btn-step btn-plus" data-target="villsStone" aria-label="Increase Stone Villagers">+</button>
+              </div>
+              <span class="res-purpose">Keeps / Town Centers / Stone Walls</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- OPPONENT INTEL & SCOUT REPORT -->
+        <section class="parchment-panel intel-panel">
+          <div class="panel-ribbon">
+            <span class="ribbon-tail left"></span>
+            <h3 class="panel-title">Scout Intel & Threat Analysis</h3>
+            <span class="ribbon-tail right"></span>
+          </div>
+          <div id="intelReportBox" class="intel-content">
+            <div class="intel-bullet">
+              <span class="bullet-icon">🔭</span>
+              <p id="intelThreatText">French Scout spotted early gold mining! Heavy Royal Knight harass imminent in Feudal Age.</p>
+            </div>
+            <div class="intel-bullet alert">
+              <span class="bullet-icon">⚠️</span>
+              <p id="intelCounterAdvice">Prepare Spearman defense at resource nodes or build defensive Outposts with Arrowslits.</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- RIGHT COLUMN: DECISION BOARDS & WAR TACTICS -->
+      <section id="decisionContainer" class="tactics-column">
+        
+        <!-- Landmark & Building Production Board -->
+        <div class="parchment-panel tactical-card" id="buildingSectionCard">
+          <div class="panel-ribbon">
+            <span class="ribbon-tail left"></span>
+            <h3 class="panel-title">Landmark & Infrastructure Selection</h3>
+            <span class="ribbon-tail right"></span>
+          </div>
+          <p class="panel-tip">Choose which Landmark or key military buildings to erect this Age.</p>
+          <div id="buildingSelectionBoard" class="card-options-grid">
+            <!-- Dynamically populated or seeded building cards -->
+            <div class="choice-card selected" data-id="council_hall">
+              <div class="card-crest">🏛️</div>
+              <div class="card-meta">
+                <h4 class="card-title">Council Hall (Landmark)</h4>
+                <p class="card-desc">Produces Longbowmen at 100% increased speed and archery upgrades.</p>
+                <span class="card-tag">Archery Hub</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card" data-id="abbey_of_kings">
+              <div class="card-crest">⛪</div>
+              <div class="card-meta">
+                <h4 class="card-title">Abbey of Kings (Landmark)</h4>
+                <p class="card-desc">Heals nearby non-combat friendly units by +6 HP every 1.5 seconds.</p>
+                <span class="card-tag">Sustain & Recovery</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card" data-id="barracks">
+              <div class="card-crest">🛡️</div>
+              <div class="card-meta">
+                <h4 class="card-title">Barracks (Military)</h4>
+                <p class="card-desc">Enables early Spearman recruitment to counter enemy cavalry raiding.</p>
+                <span class="card-tag">Anti-Cavalry Base</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unit Composition & Counter Army Board -->
+        <div class="parchment-panel tactical-card" id="unitSectionCard">
+          <div class="panel-ribbon">
+            <span class="ribbon-tail left"></span>
+            <h3 class="panel-title">Military Unit Army Composition</h3>
+            <span class="ribbon-tail right"></span>
+          </div>
+          <p class="panel-tip">Roster units to counter the enemy's expected division (Spearman > Knight > Archer > Spearman).</p>
+          <div id="unitSelectionBoard" class="card-options-grid units-grid">
+            <!-- Populated via data/aoe4Data.js or app.js -->
+            <div class="choice-card selected" data-id="spearman">
+              <div class="card-crest">🗡️</div>
+              <div class="card-meta">
+                <h4 class="card-title">Hardened Spearmen</h4>
+                <p class="card-desc">+300% Bonus Damage vs Heavy Cavalry & Brace stun capability.</p>
+                <span class="card-tag counter-tag">Counters: Cavalry</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card selected" data-id="longbowman">
+              <div class="card-crest">🏹</div>
+              <div class="card-meta">
+                <h4 class="card-title">Longbowmen</h4>
+                <p class="card-desc">Extensive range archers with defensive stakes against cavalry charges.</p>
+                <span class="card-tag counter-tag">Counters: Light Melee</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card" data-id="horseman">
+              <div class="card-crest">🐎</div>
+              <div class="card-meta">
+                <h4 class="card-title">Early Horsemen</h4>
+                <p class="card-desc">High mobility cavalry specialized in raiding archers and villager lines.</p>
+                <span class="card-tag counter-tag">Counters: Archers</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Blacksmith & Tech Upgrades Board -->
+        <div class="parchment-panel tactical-card" id="upgradeSectionCard">
+          <div class="panel-ribbon">
+            <span class="ribbon-tail left"></span>
+            <h3 class="panel-title">Technology & Blacksmith Research</h3>
+            <span class="ribbon-tail right"></span>
+          </div>
+          <p class="panel-tip">Invest in decisive technologies to tip the tactical scales.</p>
+          <div id="upgradeSelectionBoard" class="card-options-grid tech-grid">
+            <div class="choice-card selected" data-id="bloomery">
+              <div class="card-crest">⚒️</div>
+              <div class="card-meta">
+                <h4 class="card-title">Bloomery (+1 Melee Damage)</h4>
+                <p class="card-desc">Increases all melee unit damage for front-line trades.</p>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card selected" data-id="arrowslit_upgrade">
+              <div class="card-crest">🏰</div>
+              <div class="card-meta">
+                <h4 class="card-title">Arrowslits Emplacement</h4>
+                <p class="card-desc">Fortifies Outposts with springald/arrow fire against early raids.</p>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card" data-id="fitted_leather">
+              <div class="card-crest">🛡️</div>
+              <div class="card-meta">
+                <h4 class="card-title">Fitted Leatherwork (+1 Ranged Armor)</h4>
+                <p class="card-desc">Allows infantry to shrug off enemy Town Center and archer volleys.</p>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Destroy / Focus Target Board -->
+        <div class="parchment-panel tactical-card" id="destroyFocusCard">
+          <div class="panel-ribbon">
+            <span class="ribbon-tail left"></span>
+            <h3 class="panel-title">Strategic Assault Focus Target</h3>
+            <span class="ribbon-tail right"></span>
+          </div>
+          <p class="panel-tip">Direct your army's aggressive thrust or defensive perimeter lock.</p>
+          <div id="destroyFocusBoard" class="card-options-grid target-grid">
+            <div class="choice-card selected" data-target-type="economy" data-id="gold_vein">
+              <div class="card-crest">🎯</div>
+              <div class="card-meta">
+                <h4 class="card-title">Raid Enemy Gold Mine</h4>
+                <p class="card-desc">Denies gold, delaying rival Castle Age and stopping Knight production.</p>
+                <span class="card-tag">Economic Choke</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card" data-target-type="production" data-id="school_of_cavalry">
+              <div class="card-crest">🔥</div>
+              <div class="card-meta">
+                <h4 class="card-title">Siege Landmark / Production</h4>
+                <p class="card-desc">Target the School of Cavalry or Military Schools with Ram push.</p>
+                <span class="card-tag">Military Decapitation</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+            <div class="choice-card" data-target-type="defensive" data-id="secure_relics_sacred">
+              <div class="card-crest">🛐</div>
+              <div class="card-meta">
+                <h4 class="card-title">Secure Sacred Sites & Relics</h4>
+                <p class="card-desc">Contests map control and passive gold generation before Castle Age.</p>
+                <span class="card-tag">Map Control</span>
+              </div>
+              <div class="card-check">✓</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Age Evaluation Action Bar -->
+        <div class="execution-action-bar">
+          <div class="action-info">
+            <span class="ready-badge">STATUS: ORDERS READY</span>
+            <p class="action-subtitle">Lock in your decisions to evaluate tactical matchup rating against the opponent.</p>
+          </div>
+          <button id="btnLockInAgeChoices" class="btn-royal btn-gilded btn-large">
+            <span class="crest-emoji">⚔️</span> Lock In & Evaluate Orders
+          </button>
+        </div>
+
+      </section>
+    </div>
+
+  </main>
+
+  <!-- MODAL OVERLAY -->
+  <div id="modalOverlay" class="modal-overlay hidden" aria-hidden="true"></div>
+
+  <!-- EVALUATION FEEDBACK MODAL -->
+  <div id="evaluationModal" class="parchment-modal hidden" role="dialog" aria-labelledby="evalModalTitle" aria-modal="true">
+    <div class="modal-parchment-inner">
+      <div class="modal-ribbon">
+        <span class="ribbon-tail left"></span>
+        <h2 id="evalModalTitle" class="modal-title">Age Tactical Battle Assessment</h2>
+        <span class="ribbon-tail right"></span>
+      </div>
+
+      <div class="eval-score-showcase">
+        <div class="score-circle">
+          <span id="evalScoreText" class="eval-percentage">88%</span>
+          <span class="eval-rating-label">TACTICAL EFFICIENCY</span>
+        </div>
+        <div class="eval-summary-header">
+          <h3 id="evalHeadline">Devastating Strategic Execution!</h3>
+          <p id="evalSubhead">Your spearmen brace and archer mass effectively neutralized French cavalry aggression.</p>
+        </div>
+      </div>
+
+      <div class="eval-details-grid">
+        <!-- Breakdown -->
+        <div class="eval-breakdown-box">
+          <h4 class="section-subheading">⚔️ Pro Conqueror Counter Analysis</h4>
+          <div id="evalOptimalBreakdown" class="breakdown-content">
+            <p><strong>Ideal Villager Split:</strong> 9 Food / 4 Wood / 2 Gold / 0 Stone</p>
+            <p><strong>Key Unit Synergy:</strong> Spearmen + Longbowmen duo counters pure Knight harass.</p>
+            <p><strong>Priority Focus:</strong> Denying French gold mine stops Royal Knight replenishment.</p>
+          </div>
+        </div>
+
+        <!-- Critique & Feedback -->
+        <div class="eval-feedback-box">
+          <h4 class="section-subheading">📜 Herald's Battlefield Notes</h4>
+          <ul id="evalFeedbackList" class="feedback-list">
+            <li class="feedback-item positive">✓ Excellent villager allocation for Age II transition!</li>
+            <li class="feedback-item warning">! Consider adding an Outpost near forward berries against early raids.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btnOpenFlashcards" class="btn-parchment">
+          <span class="crest-emoji">🃏</span> View Strategy Flashcards
+        </button>
+        <button id="btnNextAge" class="btn-royal btn-gilded">
+          <span class="crest-emoji">👑</span> Advance to Next Age
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MEMORY FLASHCARD RECAP MODAL -->
+  <div id="flashcardModal" class="parchment-modal hidden" role="dialog" aria-labelledby="flashcardModalTitle" aria-modal="true">
+    <div class="modal-parchment-inner flashcard-modal-inner">
+      <div class="modal-ribbon">
+        <span class="ribbon-tail left"></span>
+        <h2 id="flashcardModalTitle" class="modal-title">AoE4 Conqueror Flashcard Codex</h2>
+        <span class="ribbon-tail right"></span>
+      </div>
+
+      <p class="flashcard-subtitle">Master AoE4 counter charts, civ match-ups, and timing pushes.</p>
+
+      <div id="flashcardContainer" class="flashcard-container">
+        <!-- Flashcard Flip Board -->
+        <div class="flashcard" id="activeFlashcard" tabindex="0" role="button" aria-label="Strategy Flashcard, click to flip">
+          <div class="flashcard-inner">
+            <div class="flashcard-front">
+              <span class="flashcard-tag">Matchup Wisdom</span>
+              <h3 class="flashcard-question" id="flashcardQuestion">How do English longbowmen handle French Royal Knights?</h3>
+              <p class="flashcard-prompt">Tap or click anywhere on this card to reveal Conqueror counter tactics ↺</p>
+            </div>
+            <div class="flashcard-back">
+              <span class="flashcard-tag victory">Conqueror Solution</span>
+              <h3 class="flashcard-answer" id="flashcardAnswer">Deploy Defensive Stakes in front of Longbows & pair with 4-6 Spearmen on Stand Ground.</h3>
+              <p class="flashcard-tip">Stakes stun charging cavalry for 3 seconds, exposing them to devastating armor-piercing volleys.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flashcard-nav-row">
+        <span id="flashcardCounter" class="card-counter">Card 1 of 8</span>
+        <div class="button-group">
+          <button id="btnNextFlashcard" class="btn-royal">
+            Next Flashcard ➔
+          </button>
+          <button id="btnCloseFlashcards" class="btn-parchment">
+            Return to War Room
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footprint / Subpath Safe Audio & App Scripts -->
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
