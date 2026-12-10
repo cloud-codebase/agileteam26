@@ -5,12 +5,14 @@ const {
   CIV_DATA,
   UNITS_CATALOG,
   BUILDINGS_CATALOG,
+  RTS_HOTKEYS,
   SIEGE_WEAPONS_CATALOG,
   COUNTER_MATRIX,
   AGES_STAGES,
   STRUCTURAL_STATS,
   SIEGE_DAMAGE_MAP,
   findBuildingProfile,
+  findUnitProfile,
   calculateSiegeDamage,
   calculateRubbleReward,
   calculateRushCrushCombat,
@@ -23,16 +25,17 @@ const PORT = process.env.PORT || 8080;
 app.use(cors());
 app.use(express.json());
 
-// In-memory active matches, match building states, and session leaderboard
+// In-memory active matches, match building states, action logs for APM calculation, and session leaderboard
 const activeMatches = new Map();
 const matchBuildingsState = new Map();
+const matchActionLogs = new Map();
 
 const sessionLeaderboard = [
-  { player: 'GrandMasterHera', score: 385, playerCiv: 'english', opponentCiv: 'french', date: '2025-05-10', buildingsDestroyed: 8 },
-  { player: 'BeastyqtTactics', score: 370, playerCiv: 'hre', opponentCiv: 'abbasid', date: '2025-05-11', buildingsDestroyed: 6 },
-  { player: 'VortiX_AoE', score: 355, playerCiv: 'rus', opponentCiv: 'mongols', date: '2025-05-12', buildingsDestroyed: 7 },
-  { player: 'LucifroN7', score: 340, playerCiv: 'french', opponentCiv: 'english', date: '2025-05-13', buildingsDestroyed: 5 },
-  { player: 'MarineLordRaid', score: 330, playerCiv: 'mongols', opponentCiv: 'hre', date: '2025-05-14', buildingsDestroyed: 9 }
+  { player: 'GrandMasterHera', score: 385, apm: 245, playerCiv: 'english', opponentCiv: 'french', date: '2025-05-10', buildingsDestroyed: 8 },
+  { player: 'BeastyqtTactics', score: 370, apm: 230, playerCiv: 'hre', opponentCiv: 'abbasid', date: '2025-05-11', buildingsDestroyed: 6 },
+  { player: 'VortiX_AoE', score: 355, apm: 215, playerCiv: 'rus', opponentCiv: 'mongols', date: '2025-05-12', buildingsDestroyed: 7 },
+  { player: 'LucifroN7', score: 340, apm: 195, playerCiv: 'french', opponentCiv: 'english', date: '2025-05-13', buildingsDestroyed: 5 },
+  { player: 'MarineLordRaid', score: 330, apm: 260, playerCiv: 'mongols', opponentCiv: 'hre', date: '2025-05-14', buildingsDestroyed: 9 }
 ];
 
 // Helper to initialize buildings for a given age in match state
@@ -91,7 +94,7 @@ app.get('/api/civs/:id', (req, res) => {
   res.json({ civ });
 });
 
-// GET api/catalog/:age - Returns available units and buildings for a given age
+// GET api/catalog/:age - Returns available units and buildings strictly filtered for requested age
 app.get('/api/catalog/:age', (req, res) => {
   const age = parseInt(req.params.age, 10) || 1;
   const civFilter = req.query.civ;
@@ -100,13 +103,129 @@ app.get('/api/catalog/:age', (req, res) => {
   const units = (UNITS_CATALOG[age] || []).filter(u => !u.civ || !civFilter || u.civ === civFilter);
   const buildings = (BUILDINGS_CATALOG[age] || []).filter(b => !b.civ || !civFilter || b.civ === civFilter);
 
+  // Filter siege weapons available at this age
+  const siegeWeapons = Object.values(SIEGE_WEAPONS_CATALOG || {}).filter(sw => !sw.minAge || sw.minAge <= age);
+
   res.json({
     age,
     units,
     buildings,
-    siegeWeapons: Object.values(SIEGE_WEAPONS_CATALOG || {}),
+    siegeWeapons,
     counterMatrix: COUNTER_MATRIX
   });
+});
+
+// GET api/hotkeys - Catalog of RTS shortcut keybindings (e.g. qq -> House, qr -> Mining Camp, etc.)
+app.get('/api/hotkeys', (req, res) => {
+  const ageFilter = req.query.age ? parseInt(req.query.age, 10) : null;
+  const hotkeysList = Object.values(RTS_HOTKEYS).filter(h => !ageFilter || h.age <= ageFilter);
+
+  res.json({
+    hotkeys: RTS_HOTKEYS,
+    list: hotkeysList,
+    total: hotkeysList.length
+  });
+});
+
+// POST api/action/validate - Validates hotkey/deployment actions with timestamp, APM credit, and resource delta
+app.post('/api/action/validate', (req, res) => {
+  try {
+    const {
+      matchId = 'default_match',
+      age = 1,
+      actionType = 'build', // 'build' | 'deploy'
+      code,                 // e.g. 'qq', 'qr', 'qv'
+      targetId,             // e.g. 'house', 'villager'
+      targetCoords = { x: 50, y: 50 },
+      timestamp = Date.now()
+    } = req.body;
+
+    const currentAge = parseInt(age, 10) || 1;
+
+    // Look up hotkey or direct item
+    const hotkeyEntry = code ? RTS_HOTKEYS[code.toLowerCase()] : null;
+    const resolvedId = targetId || (hotkeyEntry ? hotkeyEntry.targetId : null);
+
+    if (!resolvedId) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing valid action code or target item ID',
+        message: 'Invalid command. Please specify a valid hotkey (e.g., qq, qr, qv) or target unit/building ID.'
+      });
+    }
+
+    // Identify if target is building or unit in current age catalog
+    const buildingProfile = findBuildingProfile(resolvedId, currentAge);
+    const unitProfile = findUnitProfile(resolvedId, currentAge);
+    const isBuilding = !!BUILDINGS_CATALOG[currentAge]?.find(b => b.id === resolvedId) || actionType === 'build';
+
+    // Verify age constraint
+    const requiredAge = hotkeyEntry ? hotkeyEntry.age : (isBuilding ? (buildingProfile.age || 1) : 1);
+    if (requiredAge > currentAge) {
+      return res.status(400).json({
+        success: false,
+        error: 'Age requirement not met',
+        message: `${resolvedId} requires Age ${requiredAge}. You are currently in Age ${currentAge}.`
+      });
+    }
+
+    const itemDetails = isBuilding ? {
+      id: buildingProfile.id,
+      name: buildingProfile.name,
+      type: 'building',
+      icon: buildingProfile.icon || (hotkeyEntry ? hotkeyEntry.icon : '🏛️'),
+      cost: buildingProfile.cost || (hotkeyEntry ? hotkeyEntry.cost : { wood: 50 })
+    } : {
+      id: unitProfile.id,
+      name: unitProfile.name,
+      type: 'unit',
+      icon: unitProfile.icon || (hotkeyEntry ? hotkeyEntry.icon : '🧑‍🌾'),
+      cost: unitProfile.cost || (hotkeyEntry ? hotkeyEntry.cost : { food: 50 })
+    };
+
+    // Track action log for live match APM
+    const now = Number(timestamp) || Date.now();
+    if (!matchActionLogs.has(matchId)) {
+      matchActionLogs.set(matchId, []);
+    }
+    const actionList = matchActionLogs.get(matchId);
+    actionList.push({
+      time: now,
+      code: code || null,
+      targetId: resolvedId,
+      actionType,
+      targetCoords
+    });
+
+    // Prune actions older than 2 minutes to keep window fresh
+    const windowMs = 60 * 1000; // 1-minute rolling window for APM
+    const recentActions = actionList.filter(a => (now - a.time) <= windowMs);
+    const apm = Math.round(recentActions.length * (60000 / Math.max(10000, Math.min(windowMs, (now - (actionList[0]?.time || now))))));
+
+    // Update match record if present
+    const match = activeMatches.get(matchId);
+    if (match) {
+      match.lastActionTime = now;
+      match.currentApm = apm;
+    }
+
+    const formattedCode = code ? `[${code.toUpperCase()}] ` : '';
+    const message = `${formattedCode}${itemDetails.name} successfully deployed to tactical sector (${targetCoords.x}%, ${targetCoords.y}%)!`;
+
+    res.json({
+      success: true,
+      item: itemDetails,
+      actionType,
+      targetCoords,
+      code: code || null,
+      apm,
+      totalActions: actionList.length,
+      message
+    });
+  } catch (err) {
+    console.error('Error in /api/action/validate:', err);
+    res.status(500).json({ success: false, error: 'Internal validation failure', details: err.message });
+  }
 });
 
 // GET api/ages - Multi-age stage descriptions, age objectives, landmark targets, and default defensive buildings
@@ -125,7 +244,6 @@ app.post('/api/match/start', (req, res) => {
 
   let opponentCiv = requestedOpponent;
   if (!opponentCiv || !CIV_DATA[opponentCiv]) {
-    // Pick an opponent different from playerCiv if possible
     const otherCivs = civKeys.filter(c => c !== playerCiv);
     opponentCiv = otherCivs.length > 0 ? otherCivs[Math.floor(Math.random() * otherCivs.length)] : 'french';
   }
@@ -142,10 +260,12 @@ app.post('/api/match/start', (req, res) => {
     startTime: Date.now(),
     destroyedBuildings: [],
     rubbleCollected: { wood: 0, gold: 0, stone: 0 },
-    activeBuildingHps: new Map()
+    activeBuildingHps: new Map(),
+    currentApm: 0
   };
 
   activeMatches.set(matchId, matchRecord);
+  matchActionLogs.set(matchId, []);
 
   // Pre-seed age 1 buildings for this match
   const age1Buildings = getOrInitMatchBuildings(matchId, 1);
@@ -158,7 +278,8 @@ app.post('/api/match/start', (req, res) => {
     difficulty,
     status: 'ACTIVE',
     stage: AGES_STAGES[1],
-    activeBuildings: age1Buildings
+    activeBuildings: age1Buildings,
+    hotkeys: RTS_HOTKEYS
   });
 });
 
@@ -176,10 +297,8 @@ app.post('/api/siege/resolve', (req, res) => {
     const currentAge = parseInt(age, 10) || 1;
     const buildings = getOrInitMatchBuildings(matchId, currentAge);
 
-    // Locate target building
     let target = buildings.find(b => b.id === targetBuildingId);
     if (!target) {
-      // If no ID matched, pick the first non-destroyed building in the stage
       target = buildings.find(b => !b.destroyed) || buildings[0];
     }
 
@@ -204,7 +323,6 @@ app.post('/api/siege/resolve', (req, res) => {
       });
     }
 
-    // Calculate siege impact
     const { rawDamage, armorMitigation, netDamage } = calculateSiegeDamage({
       squadComposition,
       siegeWeapon,
@@ -217,10 +335,8 @@ app.post('/api/siege/resolve', (req, res) => {
       target.destroyed = true;
     }
 
-    // Compute resource loot yields from crumbling rubble
     const rubbleReward = calculateRubbleReward(target, netDamage, buildingDestroyed);
 
-    // Update match record rubble if exists
     let match = activeMatches.get(matchId);
     if (match) {
       if (buildingDestroyed) {
@@ -231,7 +347,6 @@ app.post('/api/siege/resolve', (req, res) => {
       match.rubbleCollected.stone += (rubbleReward.stone || 0);
     }
 
-    // Tactical rating calculation
     let tacticalRating = 'Effective Assault';
     if (netDamage > 300) tacticalRating = 'Devastating Siege Crush';
     else if (netDamage > 150) tacticalRating = 'Heavy Battery Breach';
@@ -327,7 +442,8 @@ app.post('/api/evaluate', (req, res) => {
     villagerSplit = { food: 0, wood: 0, gold: 0, stone: 0 },
     destroyFocus = null,
     upgrades = [],
-    rushCrushTarget = null
+    rushCrushTarget = null,
+    apm = 0
   } = req.body;
 
   let currentMatch = activeMatches.get(matchId);
@@ -350,12 +466,13 @@ app.post('/api/evaluate', (req, res) => {
     currentMatch.scores.push({ age, score: evaluation.score });
     currentMatch.totalScore += evaluation.score;
     currentMatch.currentAge = evaluation.nextAge || 4;
+    if (apm) currentMatch.currentApm = apm;
 
-    // Record to session leaderboard if match finished
     if (evaluation.victorySummary) {
       sessionLeaderboard.push({
         player: 'Commander (' + effectivePlayerCiv.toUpperCase() + ')',
         score: currentMatch.totalScore,
+        apm: currentMatch.currentApm || apm || 120,
         playerCiv: effectivePlayerCiv,
         opponentCiv: effectiveOpponentCiv,
         buildingsDestroyed: currentMatch.destroyedBuildings.length,
