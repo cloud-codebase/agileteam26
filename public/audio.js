@@ -2,7 +2,8 @@
  * AoE4 Strategic Matchup Trainer - Web Audio Synthesizer Sound Engine
  * Provides rich procedural medieval acoustic effects without external audio assets.
  * Handles horns, clashing swords, march drums, select clicks, victory fanfare,
- * defeat chords, siege impacts, crumbling masonry, and resource chime bursts.
+ * defeat chords, siege impacts, crumbling masonry, resource chime bursts,
+ * construction hammer strikes, unit command voice affirmations, hotkey chimes, and cannon blasts.
  */
 
 (function () {
@@ -120,7 +121,6 @@
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      // High frequency metallic resonator with noise burst
       const osc1 = ctx.createOscillator();
       const osc2 = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -143,6 +143,204 @@
       osc2.start(now);
       osc1.stop(now + 0.3);
       osc2.stop(now + 0.3);
+    },
+
+    /**
+     * Procedural Hammer Strike for Building Construction
+     * Simulates crisp wooden/metallic mallet strike on timber/stone with reverberant ring.
+     */
+    playHammerBuild: function () {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      // Double-tap mallet strike (classic RTS construction cadence: tap.. TAP)
+      [0, 0.12].forEach((offset, idx) => {
+        const t = now + offset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+
+        osc.type = idx === 0 ? 'triangle' : 'square';
+        const baseFreq = idx === 0 ? 540 : 420;
+        osc.frequency.setValueAtTime(baseFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(120, t + 0.08);
+
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(850, t);
+        filter.Q.setValueAtTime(4.0, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(idx === 0 ? 0.22 : 0.3, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.16);
+      });
+    },
+
+    /**
+     * Procedural Unit Command Acknowledgment Voice
+     * Simulates medieval unit vocalization ("Ready", "Understood", "Marching")
+     * using formant-filtered dual oscillators (simulates human vowel resonance).
+     */
+    playUnitAcknowledge: function (unitType = 'unit') {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const isScout = unitType === 'scout';
+      const isVillager = unitType === 'villager';
+      const isMilitary = !isScout && !isVillager;
+
+      // Formants for vowel tones ('Ah'-'Oh'-'Ei')
+      const basePitch = isVillager ? 220 : (isScout ? 260 : 180);
+      const syllables = isMilitary ? [0, 0.11] : [0, 0.09];
+
+      syllables.forEach((offset, idx) => {
+        const t = now + offset;
+        const osc = ctx.createOscillator();
+        const filter1 = ctx.createBiquadFilter();
+        const filter2 = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        const pitch = idx === 0 ? basePitch : basePitch * 1.15;
+        osc.frequency.setValueAtTime(pitch, t);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.95, t + 0.1);
+
+        // Vocal tract formant simulation (around 700Hz and 1800Hz)
+        filter1.type = 'bandpass';
+        filter1.frequency.setValueAtTime(idx === 0 ? 750 : 600, t);
+        filter1.Q.setValueAtTime(3.0, t);
+
+        filter2.type = 'bandpass';
+        filter2.frequency.setValueAtTime(idx === 0 ? 1650 : 2100, t);
+        filter2.Q.setValueAtTime(3.5, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+
+        osc.connect(filter1);
+        osc.connect(filter2);
+        filter1.connect(gain);
+        filter2.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.16);
+      });
+    },
+
+    /**
+     * Procedural Hotkey Trigger Chime
+     * Crisp, futuristic yet acoustic 2-tone feedback when a valid key combo executes
+     */
+    playHotkeyTrigger: function (code = 'qq') {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      // High bright major sixth chime: C6 (1046.5Hz) -> A6 (1760Hz)
+      const pitches = [1046.5, 1760.0];
+      pitches.forEach((freq, idx) => {
+        const t = now + idx * 0.05;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.16, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.2);
+      });
+    },
+
+    /**
+     * Procedural Gunpowder Cannon Shot / Bombard Blast
+     * Deep heavy muzzle blast with seismic punch and burning sulfur tail.
+     */
+    playCannonShot: function () {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      // 1. Heavy bass concussive punch (descends 220Hz -> 20Hz)
+      const bassOsc = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bassOsc.type = 'sine';
+      bassOsc.frequency.setValueAtTime(220, now);
+      bassOsc.frequency.exponentialRampToValueAtTime(22, now + 0.38);
+
+      bassGain.gain.setValueAtTime(0.45, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+      bassOsc.connect(bassGain);
+      bassGain.connect(ctx.destination);
+
+      bassOsc.start(now);
+      bassOsc.stop(now + 0.5);
+
+      // 2. Gunpowder explosion burst (filtered noise explosion)
+      try {
+        const bufferSize = Math.floor(ctx.sampleRate * 0.45);
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.exp(-i / (bufferSize * 0.25));
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+
+        const source = ctx.createBufferSource();
+        source.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(800, now);
+        filter.frequency.exponentialRampToValueAtTime(100, now + 0.45);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.4, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+        source.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+
+        source.start(now);
+        source.stop(now + 0.48);
+      } catch (e) {
+        // Fallback oscillator
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(90, now);
+        osc.frequency.exponentialRampToValueAtTime(25, now + 0.3);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.32);
+      }
     },
 
     /**
@@ -201,7 +399,6 @@
         whiteNoise.start(now);
         whiteNoise.stop(now + 0.28);
       } catch (e) {
-        // Fallback oscillator if audio buffer fails
         const altOsc = ctx.createOscillator();
         const altGain = ctx.createGain();
         altOsc.type = 'square';
@@ -263,7 +460,6 @@
         const data = noiseBuffer.getChannelData(0);
         for (let i = 0; i < bufferSize; i++) {
           const tRel = i / bufferSize;
-          // Modulated noise density mimicking tumbling stones
           const modulation = Math.sin(tRel * 30) * 0.4 + 0.6;
           data[i] = (Math.random() * 2 - 1) * modulation * Math.exp(-tRel * 2.2);
         }
@@ -372,7 +568,6 @@
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      // D major triumphant triad: D4, F#4, A4, D5
       const notes = [
         { freq: 293.66, delay: 0.0, dur: 0.25 },
         { freq: 369.99, delay: 0.15, dur: 0.25 },
@@ -409,7 +604,6 @@
       if (!ctx) return;
 
       const now = ctx.currentTime;
-      // D minor descent: D4 -> C4 -> Bb3 -> A3
       const notes = [
         { freq: 293.66, delay: 0.0 },
         { freq: 261.63, delay: 0.25 },
