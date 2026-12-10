@@ -1,5 +1,6 @@
 // AoE4 Strategic Matchup Engine & Data Model
-// Comprehensive civilization details, counter matrix, building HP/armor profiles, siege rush models, and combat calculations
+// Comprehensive civilization details, counter matrix, building HP/armor profiles,
+// multi-age staged siege targets, structural armor mechanics, and evaluation logic.
 
 const CIV_DATA = {
   english: {
@@ -233,7 +234,6 @@ const CIV_DATA = {
 };
 
 // Unit Combat Triangle & Counter Matrix
-// Attacker -> Defender -> multiplier & tactical rationale
 const COUNTER_MATRIX = {
   spearman: {
     cavalry: 2.2,
@@ -558,16 +558,226 @@ function findUnitProfile(unitType, age = null) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Sprint 2.0: Multi-Age Staged Scenarios, Defensive Structures, & Siege Engine
+// ---------------------------------------------------------------------------
+
+// Archetype structural stats & armor specifications
+const STRUCTURAL_STATS = {
+  outpost: {
+    name: 'Outpost',
+    type: 'wood',
+    baseHp: 750,
+    rangedArmor: 0,
+    fireArmor: 0,
+    siegeDamageReduction: 0.10,
+    svgTemplate: 'outpost',
+    lootRatio: { wood: 0.8, gold: 0.2, stone: 0.0 }
+  },
+  palisade_gate: {
+    name: 'Palisade Gate',
+    type: 'wood',
+    baseHp: 1250,
+    rangedArmor: 2,
+    fireArmor: 0,
+    siegeDamageReduction: 0.15,
+    svgTemplate: 'gate',
+    lootRatio: { wood: 0.9, gold: 0.1, stone: 0.0 }
+  },
+  barracks: {
+    name: 'Barracks',
+    type: 'wood',
+    baseHp: 1500,
+    rangedArmor: 0,
+    fireArmor: 0,
+    siegeDamageReduction: 0.20,
+    svgTemplate: 'barracks',
+    lootRatio: { wood: 0.8, gold: 0.2, stone: 0.0 }
+  },
+  town_center: {
+    name: 'Town Center',
+    type: 'hybrid',
+    baseHp: 2400,
+    rangedArmor: 5,
+    fireArmor: 0,
+    siegeDamageReduction: 0.30,
+    svgTemplate: 'town_center',
+    lootRatio: { wood: 0.5, gold: 0.3, stone: 0.2 }
+  },
+  stone_keep: {
+    name: 'Stone Keep',
+    type: 'stone',
+    baseHp: 5000,
+    rangedArmor: 50,
+    fireArmor: 10,
+    siegeDamageReduction: 0.50,
+    svgTemplate: 'keep',
+    lootRatio: { wood: 0.2, gold: 0.3, stone: 0.5 }
+  },
+  wonder: {
+    name: 'Imperial Wonder',
+    type: 'stone',
+    baseHp: 8000,
+    rangedArmor: 60,
+    fireArmor: 15,
+    siegeDamageReduction: 0.60,
+    svgTemplate: 'wonder',
+    lootRatio: { wood: 0.3, gold: 0.4, stone: 0.3 }
+  }
+};
+
+// Staged Scenarios for each Age (Age 1 to 4)
+const AGES_STAGES = {
+  1: {
+    ageNumber: 1,
+    name: 'Dark Age',
+    title: 'Frontier Outpost Infiltration',
+    objective: 'Torch the enemy forward watchtower and wooden perimeter before reinforcement arrives.',
+    landmarkTarget: 'Enemy Perimeter Outpost',
+    recommendedSiege: 'torch_rush',
+    defensiveBuildings: [
+      { id: 'bld_age1_outpost_1', baseKey: 'outpost', name: 'Forward Wood Outpost', maxHp: 750, armor: 0, rubbleYield: 120 },
+      { id: 'bld_age1_gate_1', baseKey: 'palisade_gate', name: 'Perimeter Palisade Gate', maxHp: 1250, armor: 2, rubbleYield: 180 }
+    ]
+  },
+  2: {
+    ageNumber: 2,
+    name: 'Feudal Age',
+    title: 'Production Encampment Assault',
+    objective: 'Deploy battering rams to crumble the reinforced barracks and contest the town expansion.',
+    landmarkTarget: 'Military Barracks Hub',
+    recommendedSiege: 'battering_ram',
+    defensiveBuildings: [
+      { id: 'bld_age2_barracks_1', baseKey: 'barracks', name: 'Frontline Barracks', maxHp: 1500, armor: 5, rubbleYield: 240 },
+      { id: 'bld_age2_outpost_2', baseKey: 'outpost', name: 'Arrowslit Outpost', maxHp: 1000, armor: 5, rubbleYield: 160 },
+      { id: 'bld_age2_tc_1', baseKey: 'town_center', name: 'Feudal Town Center', maxHp: 2400, armor: 10, rubbleYield: 400 }
+    ]
+  },
+  3: {
+    ageNumber: 3,
+    name: 'Castle Age',
+    title: 'Citadel Gatehouse Breach',
+    objective: 'Roll forward trebuchets and heavy mangonels to dismantle the enemy stone keep stronghold.',
+    landmarkTarget: 'Great Citadel Keep',
+    recommendedSiege: 'trebuchet',
+    defensiveBuildings: [
+      { id: 'bld_age3_keep_1', baseKey: 'stone_keep', name: 'Grand Citadel Keep', maxHp: 5000, armor: 20, rubbleYield: 750 },
+      { id: 'bld_age3_barracks_2', baseKey: 'barracks', name: 'Armory Barracks', maxHp: 1800, armor: 10, rubbleYield: 280 },
+      { id: 'bld_age3_tc_2', baseKey: 'town_center', name: 'Citadel Town Center', maxHp: 3200, armor: 15, rubbleYield: 500 }
+    ]
+  },
+  4: {
+    ageNumber: 4,
+    name: 'Imperial Age',
+    title: 'Imperial Wonder Demolition',
+    objective: 'Unleash heavy bombards and royal cannons to annihilate the sovereign Wonder of the World.',
+    landmarkTarget: 'Imperial Sovereign Wonder',
+    recommendedSiege: 'bombard',
+    defensiveBuildings: [
+      { id: 'bld_age4_wonder_1', baseKey: 'wonder', name: 'Wonder of the World', maxHp: 8000, armor: 35, rubbleYield: 1500 },
+      { id: 'bld_age4_keep_2', baseKey: 'stone_keep', name: 'Spasskaya Bastion Keep', maxHp: 6500, armor: 30, rubbleYield: 900 },
+      { id: 'bld_age4_tc_3', baseKey: 'town_center', name: 'Imperial Capital TC', maxHp: 4000, armor: 25, rubbleYield: 650 }
+    ]
+  }
+};
+
+// Unit siege multiplier table (torch damage vs rams vs artillery)
+const SIEGE_DAMAGE_MAP = {
+  // Workers & recon
+  villager: { baseSiegeDmg: 8, isSiegeWeapon: false, type: 'torch' },
+  scout: { baseSiegeDmg: 5, isSiegeWeapon: false, type: 'torch' },
+  // Infantry (torches)
+  spearman: { baseSiegeDmg: 16, isSiegeWeapon: false, type: 'torch' },
+  man_at_arms: { baseSiegeDmg: 22, isSiegeWeapon: false, type: 'torch' },
+  landsknecht: { baseSiegeDmg: 20, isSiegeWeapon: false, type: 'torch' },
+  ghulam: { baseSiegeDmg: 24, isSiegeWeapon: false, type: 'torch' },
+  // Cavalry (torches)
+  horseman: { baseSiegeDmg: 12, isSiegeWeapon: false, type: 'torch' },
+  royal_knight: { baseSiegeDmg: 20, isSiegeWeapon: false, type: 'torch' },
+  early_knight: { baseSiegeDmg: 18, isSiegeWeapon: false, type: 'torch' },
+  keshik: { baseSiegeDmg: 16, isSiegeWeapon: false, type: 'torch' },
+  knight: { baseSiegeDmg: 22, isSiegeWeapon: false, type: 'torch' },
+  camel_rider: { baseSiegeDmg: 16, isSiegeWeapon: false, type: 'torch' },
+  elite_royal_knight: { baseSiegeDmg: 28, isSiegeWeapon: false, type: 'torch' },
+  // Ranged (low torch damage)
+  archer: { baseSiegeDmg: 8, isSiegeWeapon: false, type: 'torch' },
+  longbowman: { baseSiegeDmg: 9, isSiegeWeapon: false, type: 'torch' },
+  crossbowman: { baseSiegeDmg: 10, isSiegeWeapon: false, type: 'torch' },
+  arbaletrier: { baseSiegeDmg: 10, isSiegeWeapon: false, type: 'torch' },
+  streltsy: { baseSiegeDmg: 18, isSiegeWeapon: false, type: 'gunpowder' },
+  // Dedicated Siege Weapons
+  battering_ram: { baseSiegeDmg: 220, isSiegeWeapon: true, type: 'blunt_siege' },
+  springald: { baseSiegeDmg: 60, isSiegeWeapon: true, type: 'piercing_siege' },
+  mangonel: { baseSiegeDmg: 110, isSiegeWeapon: true, type: 'area_siege' },
+  trebuchet: { baseSiegeDmg: 450, isSiegeWeapon: true, type: 'heavy_siege' },
+  bombard: { baseSiegeDmg: 600, isSiegeWeapon: true, type: 'cannon_siege' },
+  cannon: { baseSiegeDmg: 650, isSiegeWeapon: true, type: 'cannon_siege' },
+  culverin: { baseSiegeDmg: 140, isSiegeWeapon: true, type: 'precision_siege' }
+};
+
 /**
- * Calculates structural siege damage and rubble yield for a rush-crush attack.
- *
- * @param {Object} params
- * @param {number} params.age - Current matchup age (1..4)
- * @param {string} params.targetBuildingId - ID of target building
- * @param {number} [params.currentHp] - Current HP of the building if previously damaged
- * @param {Object} [params.attackingSquad] - Squad composition { unitType: string, count: number }
- * @param {string|null} [params.siegeWeapon] - Siege weapon type (battering_ram, trebuchet, bombard, etc.)
- * @returns {Object} Combat result { damageDealt, buildingDestroyed, remainingHp, maxHp, rubbleDrop, feedback, buildingProfile }
+ * Calculates raw siege damage and net damage after building armor.
+ * Considers squad composition, dedicated siege engine, and structural resistance.
+ */
+function calculateSiegeDamage({ squadComposition = [], siegeWeapon = null, targetBuilding }) {
+  let totalRawDamage = 0;
+
+  // 1. Squad unit torch/assault contribution
+  (squadComposition || []).forEach(member => {
+    const unitKey = (member.unitType || '').toLowerCase();
+    const count = parseInt(member.count, 10) || 0;
+    const stats = SIEGE_DAMAGE_MAP[unitKey] || { baseSiegeDmg: 12, isSiegeWeapon: false, type: 'torch' };
+    totalRawDamage += stats.baseSiegeDmg * count;
+  });
+
+  // 2. Dedicated siege engine bonus
+  if (siegeWeapon) {
+    const siegeKey = (typeof siegeWeapon === 'string' ? siegeWeapon : siegeWeapon.type || '').toLowerCase();
+    const siegeStats = SIEGE_DAMAGE_MAP[siegeKey] || { baseSiegeDmg: 150, isSiegeWeapon: true };
+    const siegeCount = (typeof siegeWeapon === 'object' && siegeWeapon.count) ? parseInt(siegeWeapon.count, 10) : 1;
+    totalRawDamage += siegeStats.baseSiegeDmg * Math.max(1, siegeCount);
+  }
+
+  // Fallback default minimal assault if squad is empty (e.g. baseline militia click)
+  if (totalRawDamage <= 0) {
+    totalRawDamage = 45;
+  }
+
+  // 3. Armor mitigation:
+  // Net damage = Math.max(10, totalRawDamage - armor * 1.5)
+  const armor = targetBuilding.armor || 0;
+  const reduction = targetBuilding.siegeDamageReduction || 0;
+  const armorMitigation = Math.round(armor * 1.5);
+  let netDamage = Math.max(15, Math.round((totalRawDamage - armorMitigation) * (1 - reduction)));
+
+  return {
+    rawDamage: totalRawDamage,
+    armorMitigation,
+    netDamage
+  };
+}
+
+/**
+ * Calculates rubble loot reward when a building takes damage or collapses
+ */
+function calculateRubbleReward(targetBuilding, damageDealt, isDestroyed) {
+  const lootYield = targetBuilding.rubbleYield || 200;
+  const lootRatio = targetBuilding.lootRatio || { wood: 0.6, gold: 0.2, stone: 0.2 };
+
+  // If destroyed, yield full rubble; if damaged, yield fractional rubble proportion
+  const fraction = isDestroyed ? 1.0 : Math.min(0.5, damageDealt / (targetBuilding.maxHp || 1000));
+  const totalAmount = Math.max(20, Math.round(lootYield * fraction));
+
+  return {
+    wood: Math.round(totalAmount * (lootRatio.wood || 0.5)),
+    gold: Math.round(totalAmount * (lootRatio.gold || 0.3)),
+    stone: Math.round(totalAmount * (lootRatio.stone || 0.2)),
+    total: totalAmount
+  };
+}
+
+/**
+ * Calculates structural siege damage and rubble yield for a rush-crush attack (legacy support)
  */
 function calculateRushCrushCombat({
   age = 2,
@@ -609,9 +819,9 @@ function calculateRushCrushCombat({
 
   // Rubble drop: awarded in full if destroyed, or proportional salvage on heavy strike
   const rubbleDrop = {
-    wood: buildingDestroyed ? building.rubbleDrop.wood : Math.round(building.rubbleDrop.wood * (damageDealt / maxHp)),
-    gold: buildingDestroyed ? building.rubbleDrop.gold : Math.round(building.rubbleDrop.gold * (damageDealt / maxHp)),
-    stone: buildingDestroyed ? building.rubbleDrop.stone : Math.round(building.rubbleDrop.stone * (damageDealt / maxHp))
+    wood: buildingDestroyed ? (building.rubbleDrop ? building.rubbleDrop.wood : 50) : Math.round((building.rubbleDrop ? building.rubbleDrop.wood : 50) * (damageDealt / maxHp)),
+    gold: buildingDestroyed ? (building.rubbleDrop ? building.rubbleDrop.gold : 30) : Math.round((building.rubbleDrop ? building.rubbleDrop.gold : 30) * (damageDealt / maxHp)),
+    stone: buildingDestroyed ? (building.rubbleDrop ? building.rubbleDrop.stone : 20) : Math.round((building.rubbleDrop ? building.rubbleDrop.stone : 20) * (damageDealt / maxHp))
   };
 
   const feedback = [];
@@ -810,8 +1020,13 @@ module.exports = {
   BUILDINGS_CATALOG,
   SIEGE_WEAPONS_CATALOG,
   COUNTER_MATRIX,
+  AGES_STAGES,
+  STRUCTURAL_STATS,
+  SIEGE_DAMAGE_MAP,
   findBuildingProfile,
   findUnitProfile,
+  calculateSiegeDamage,
+  calculateRubbleReward,
   calculateRushCrushCombat,
   evaluatePlayerTurn
 };

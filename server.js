@@ -7,7 +7,12 @@ const {
   BUILDINGS_CATALOG,
   SIEGE_WEAPONS_CATALOG,
   COUNTER_MATRIX,
+  AGES_STAGES,
+  STRUCTURAL_STATS,
+  SIEGE_DAMAGE_MAP,
   findBuildingProfile,
+  calculateSiegeDamage,
+  calculateRubbleReward,
   calculateRushCrushCombat,
   evaluatePlayerTurn
 } = require('./data/aoe4Data');
@@ -18,8 +23,10 @@ const PORT = process.env.PORT || 8080;
 app.use(cors());
 app.use(express.json());
 
-// In-memory active matches and session leaderboard
+// In-memory active matches, match building states, and session leaderboard
 const activeMatches = new Map();
+const matchBuildingsState = new Map();
+
 const sessionLeaderboard = [
   { player: 'GrandMasterHera', score: 385, playerCiv: 'english', opponentCiv: 'french', date: '2025-05-10', buildingsDestroyed: 8 },
   { player: 'BeastyqtTactics', score: 370, playerCiv: 'hre', opponentCiv: 'abbasid', date: '2025-05-11', buildingsDestroyed: 6 },
@@ -27,6 +34,33 @@ const sessionLeaderboard = [
   { player: 'LucifroN7', score: 340, playerCiv: 'french', opponentCiv: 'english', date: '2025-05-13', buildingsDestroyed: 5 },
   { player: 'MarineLordRaid', score: 330, playerCiv: 'mongols', opponentCiv: 'hre', date: '2025-05-14', buildingsDestroyed: 9 }
 ];
+
+// Helper to initialize buildings for a given age in match state
+function getOrInitMatchBuildings(matchId, age) {
+  const stage = AGES_STAGES[age] || AGES_STAGES[1];
+  const matchKey = `${matchId || 'default'}_age_${age}`;
+
+  if (!matchBuildingsState.has(matchKey)) {
+    const initializedBuildings = stage.defensiveBuildings.map(b => {
+      const arch = STRUCTURAL_STATS[b.baseKey] || {};
+      return {
+        id: b.id,
+        baseKey: b.baseKey,
+        name: b.name,
+        maxHp: b.maxHp || arch.baseHp || 1000,
+        hp: b.maxHp || arch.baseHp || 1000,
+        armor: b.armor !== undefined ? b.armor : (arch.rangedArmor || 0),
+        siegeDamageReduction: arch.siegeDamageReduction || 0.15,
+        rubbleYield: b.rubbleYield || 200,
+        lootRatio: arch.lootRatio || { wood: 0.6, gold: 0.2, stone: 0.2 },
+        svgTemplate: arch.svgTemplate || b.baseKey || 'outpost',
+        destroyed: false
+      };
+    });
+    matchBuildingsState.set(matchKey, initializedBuildings);
+  }
+  return matchBuildingsState.get(matchKey);
+}
 
 // Serve static frontend assets from public/
 app.use(express.static(path.join(__dirname, 'public')));
@@ -70,8 +104,17 @@ app.get('/api/catalog/:age', (req, res) => {
     age,
     units,
     buildings,
-    siegeWeapons: Object.values(SIEGE_WEAPONS_CATALOG),
+    siegeWeapons: Object.values(SIEGE_WEAPONS_CATALOG || {}),
     counterMatrix: COUNTER_MATRIX
+  });
+});
+
+// GET api/ages - Multi-age stage descriptions, age objectives, landmark targets, and default defensive buildings
+app.get('/api/ages', (req, res) => {
+  res.json({
+    stages: AGES_STAGES,
+    structuralArchetypes: STRUCTURAL_STATS,
+    siegeDamageMap: SIEGE_DAMAGE_MAP
   });
 });
 
@@ -99,10 +142,13 @@ app.post('/api/match/start', (req, res) => {
     startTime: Date.now(),
     destroyedBuildings: [],
     rubbleCollected: { wood: 0, gold: 0, stone: 0 },
-    activeBuildingHps: new Map() // targetBuildingId -> currentHp
+    activeBuildingHps: new Map()
   };
 
   activeMatches.set(matchId, matchRecord);
+
+  // Pre-seed age 1 buildings for this match
+  const age1Buildings = getOrInitMatchBuildings(matchId, 1);
 
   res.json({
     matchId,
@@ -110,11 +156,114 @@ app.post('/api/match/start', (req, res) => {
     opponentCiv: CIV_DATA[opponentCiv],
     startingAge: 1,
     difficulty,
-    status: 'ACTIVE'
+    status: 'ACTIVE',
+    stage: AGES_STAGES[1],
+    activeBuildings: age1Buildings
   });
 });
 
-// POST api/match/rush-crush - Evaluate or process interactive rush crush action
+// POST api/siege/resolve - Resolves click-to-crush or squad rush assault against enemy structures
+app.post('/api/siege/resolve', (req, res) => {
+  try {
+    const {
+      matchId = 'default_match',
+      age = 1,
+      targetBuildingId,
+      squadComposition = [],
+      siegeWeapon = null
+    } = req.body;
+
+    const currentAge = parseInt(age, 10) || 1;
+    const buildings = getOrInitMatchBuildings(matchId, currentAge);
+
+    // Locate target building
+    let target = buildings.find(b => b.id === targetBuildingId);
+    if (!target) {
+      // If no ID matched, pick the first non-destroyed building in the stage
+      target = buildings.find(b => !b.destroyed) || buildings[0];
+    }
+
+    if (!target) {
+      return res.status(404).json({ error: 'Target building not found or unavailable' });
+    }
+
+    if (target.destroyed) {
+      return res.json({
+        matchId,
+        age: currentAge,
+        targetBuildingId: target.id,
+        buildingName: target.name,
+        damageDealt: 0,
+        buildingDestroyed: true,
+        remainingHp: 0,
+        maxHp: target.maxHp,
+        rubbleReward: { wood: 0, gold: 0, stone: 0, total: 0 },
+        statusMessage: `${target.name} has already collapsed into rubble!`,
+        tacticalRating: 'Overkill',
+        allBuildings: buildings
+      });
+    }
+
+    // Calculate siege impact
+    const { rawDamage, armorMitigation, netDamage } = calculateSiegeDamage({
+      squadComposition,
+      siegeWeapon,
+      targetBuilding: target
+    });
+
+    target.hp = Math.max(0, target.hp - netDamage);
+    const buildingDestroyed = target.hp <= 0;
+    if (buildingDestroyed) {
+      target.destroyed = true;
+    }
+
+    // Compute resource loot yields from crumbling rubble
+    const rubbleReward = calculateRubbleReward(target, netDamage, buildingDestroyed);
+
+    // Update match record rubble if exists
+    let match = activeMatches.get(matchId);
+    if (match) {
+      if (buildingDestroyed) {
+        match.destroyedBuildings.push({ id: target.id, name: target.name, age: currentAge });
+      }
+      match.rubbleCollected.wood += (rubbleReward.wood || 0);
+      match.rubbleCollected.gold += (rubbleReward.gold || 0);
+      match.rubbleCollected.stone += (rubbleReward.stone || 0);
+    }
+
+    // Tactical rating calculation
+    let tacticalRating = 'Effective Assault';
+    if (netDamage > 300) tacticalRating = 'Devastating Siege Crush';
+    else if (netDamage > 150) tacticalRating = 'Heavy Battery Breach';
+    else if (netDamage < 40) tacticalRating = 'Deflected Assault';
+
+    const statusMessage = buildingDestroyed
+      ? `💥 CRITICAL BREACH! ${target.name} crumbled to ash! Plundered ${rubbleReward.total} resources from the rubble.`
+      : `⚔️ Struck ${target.name} for ${netDamage} siege damage (${armorMitigation} mitigated by armor). Remaining: ${target.hp}/${target.maxHp} HP.`;
+
+    res.json({
+      matchId,
+      age: currentAge,
+      targetBuildingId: target.id,
+      buildingName: target.name,
+      damageDealt: netDamage,
+      rawDamage,
+      armorMitigation,
+      buildingDestroyed,
+      remainingHp: target.hp,
+      maxHp: target.maxHp,
+      rubbleReward,
+      statusMessage,
+      tacticalRating,
+      allBuildings: buildings
+    });
+  } catch (err) {
+    console.error('Error resolving siege action:', err);
+    res.status(500).json({ error: 'Failed to resolve siege assault', details: err.message });
+  }
+});
+
+// POST api/match/rush-crush - Backwards-compatible route for rush crush actions
 app.post('/api/match/rush-crush', (req, res) => {
   const {
     matchId,
