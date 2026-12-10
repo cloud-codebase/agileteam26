@@ -1,0 +1,13 @@
+{
+  "name": "aoe4-strategy-trainer",
+  "version": "1.0.0",
+  "description": "AoE4 Strategic Matchup Trainer and Evaluation Engine",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  }
+}
