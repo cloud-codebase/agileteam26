@@ -7,6 +7,7 @@
   --font-display: 'Cinzel', serif;
   --font-medieval: 'MedievalSharp', cursive, serif;
   --font-body: 'Marcellus', 'Georgia', serif;
+  --font-mono: 'JetBrains Mono', monospace;
 
   /* Medieval Color Palette */
   --bg-dark-wood: #130f0c;
@@ -186,6 +187,7 @@ body.medieval-theme {
   display: flex;
   align-items: center;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .score-pill {
@@ -210,6 +212,57 @@ body.medieval-theme {
   font-size: 1.1rem;
   font-weight: 700;
   color: #fff;
+}
+
+/* ===================================================================
+   CLOCK & APM TRACKER BADGE (#gameClockBadge / #matchTimerBadge)
+   =================================================================== */
+
+.clock-apm-badge {
+  background: linear-gradient(180deg, #1f1813 0%, #110d0a 100%);
+  border: 1px solid var(--gold-border);
+  border-radius: 20px;
+  padding: 4px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.6), 0 0 10px rgba(223, 173, 54, 0.2);
+}
+
+.clock-apm-badge .badge-icon {
+  font-size: 1.1rem;
+}
+
+.clock-display,
+.apm-display {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.metric-tiny-label {
+  font-size: 0.6rem;
+  font-family: var(--font-display);
+  letter-spacing: 1px;
+  color: var(--gold-primary);
+}
+
+.badge-time,
+.badge-apm {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.5px;
+}
+
+.badge-apm {
+  color: #6ed17c;
+}
+
+.badge-divider {
+  color: rgba(223, 173, 54, 0.4);
+  font-size: 0.85rem;
 }
 
 /* ===================================================================
@@ -305,7 +358,6 @@ body.medieval-theme {
   position: relative;
 }
 
-/* Panel Ribbon */
 .panel-ribbon {
   display: flex;
   align-items: center;
@@ -515,6 +567,167 @@ body.medieval-theme {
 }
 
 /* ===================================================================
+   SPRINT 3.0: SINGLE-AGE FOCUS HEADER (#singleAgeHeader)
+   =================================================================== */
+
+.single-age-banner {
+  background: linear-gradient(180deg, #201812 0%, #150f0c 100%);
+  border: 3px solid var(--gold-border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85), inset 0 0 20px rgba(223, 173, 54, 0.15);
+  color: var(--parchment-base);
+  padding: 20px 24px;
+  margin-top: 24px;
+}
+
+.single-age-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.btn-age-nav {
+  padding: 10px 18px;
+  font-size: 0.85rem;
+  letter-spacing: 1px;
+}
+
+.btn-age-nav:disabled,
+.btn-age-nav[disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+  filter: grayscale(0.8);
+}
+
+.age-centerpiece {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex: 1;
+  justify-content: center;
+  text-align: left;
+}
+
+.age-roman-crest {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f9ecd2 0%, #dfad36 70%, #8c671b 100%);
+  border: 3px solid #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 20px rgba(223, 173, 54, 0.6);
+  flex-shrink: 0;
+}
+
+.roman-numeral {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 2.2rem;
+  color: #1a0e03;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.6);
+}
+
+.age-title-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.age-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.age-focus-pill {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: var(--gold-glow);
+  background: rgba(223, 173, 54, 0.15);
+  border: 1px solid var(--gold-border);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.age-status-pill {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #fff;
+  background: var(--crimson-royal);
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.active-age-heading {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 1.5px;
+  text-shadow: 2px 2px 4px #000;
+}
+
+.active-age-desc {
+  font-size: 0.88rem;
+  color: var(--parchment-deep);
+  max-width: 650px;
+}
+
+.single-age-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(223, 173, 54, 0.2);
+}
+
+.age-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #231b14;
+  border: 1px solid var(--parchment-edge);
+  color: var(--parchment-deep);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 800;
+  transition: all 0.2s ease;
+}
+
+.age-dot.active {
+  background: var(--gold-primary);
+  color: #1a0e03;
+  border-color: #fff;
+  box-shadow: 0 0 10px var(--gold-glow);
+  transform: scale(1.15);
+}
+
+.age-dot.completed {
+  background: var(--emerald-green);
+  color: #fff;
+  border-color: var(--emerald-border);
+}
+
+.age-dot-connector {
+  width: 30px;
+  height: 2px;
+  background: rgba(223, 173, 54, 0.3);
+}
+
+/* ===================================================================
    AGE PROGRESSION TIMELINE NAV & STAGE SWITCHER
    =================================================================== */
 
@@ -638,6 +851,454 @@ body.medieval-theme {
 
 .timeline-step.active .step-status {
   color: var(--gold-glow);
+}
+
+/* ===================================================================
+   SPRINT 3.0: DRAGGABLE UNIT DOCK (#draggableUnitDock)
+   =================================================================== */
+
+.unit-dock-panel {
+  margin-top: 24px;
+}
+
+.dock-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dock-age-filter-label {
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: #2b1f18;
+  color: var(--gold-glow);
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gold-border);
+  letter-spacing: 1px;
+}
+
+.draggable-unit-dock {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  padding: 10px 0;
+}
+
+.draggable-card {
+  background: linear-gradient(180deg, #ffffff 0%, #faf3e6 100%);
+  border: 2px solid var(--gold-border);
+  border-radius: var(--border-radius-sm);
+  padding: 12px 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  cursor: grab;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  user-select: none;
+}
+
+.draggable-card:active {
+  cursor: grabbing;
+}
+
+.draggable-card:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: var(--crimson-bright);
+  box-shadow: 0 8px 20px rgba(173, 32, 36, 0.25), 0 0 10px rgba(223, 173, 54, 0.4);
+}
+
+.draggable-card.dragging {
+  opacity: 0.45;
+  border-style: dashed;
+  transform: scale(0.96);
+}
+
+.drag-handle-pill {
+  font-family: var(--font-display);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--parchment-sub);
+  background: #eee3cc;
+  padding: 2px 6px;
+  border-radius: 3px;
+  align-self: flex-start;
+}
+
+.card-crest-avatar {
+  font-size: 2.2rem;
+  text-align: center;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+  line-height: 1;
+}
+
+.card-dock-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.card-dock-title {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--parchment-text);
+}
+
+.card-dock-role {
+  font-size: 0.72rem;
+  color: var(--parchment-sub);
+}
+
+.card-dock-cost {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.cost-item {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+}
+
+.cost-item.food {
+  background: #fbf0dc;
+  color: #925805;
+}
+
+.cost-item.wood {
+  background: #e6f6eb;
+  color: #1b6330;
+}
+
+.cost-item.gold {
+  background: #fff8d6;
+  color: #8c671b;
+}
+
+.hotkey-cue-badge {
+  display: flex;
+  gap: 4px;
+  align-self: flex-end;
+  margin-top: 4px;
+}
+
+.key-cap {
+  background: #2b1f18;
+  color: var(--gold-glow);
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--gold-border);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+/* ===================================================================
+   SPRINT 3.0: TACTICAL DROP ZONE (#tacticalDropZone)
+   =================================================================== */
+
+.tactical-drop-zone {
+  margin-top: 24px;
+  min-height: 180px;
+  border: 3px dashed var(--gold-border);
+  border-radius: var(--border-radius-md);
+  background: 
+    radial-gradient(circle at 50% 50%, rgba(223, 173, 54, 0.08) 0%, rgba(18, 14, 11, 0.95) 100%),
+    repeating-linear-gradient(45deg, rgba(223, 173, 54, 0.03) 0px, rgba(223, 173, 54, 0.03) 10px, transparent 10px, transparent 20px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+
+.tactical-drop-zone.drop-target-active,
+.tactical-drop-zone.drag-over {
+  border-color: var(--emerald-border);
+  border-style: solid;
+  background-color: rgba(29, 110, 60, 0.18);
+  box-shadow: 0 0 30px rgba(43, 179, 98, 0.4), inset 0 0 25px rgba(43, 179, 98, 0.2);
+  transform: scale(1.008);
+}
+
+.drop-zone-overlay-guide {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drop-target-reticle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.reticle-icon {
+  font-size: 2.2rem;
+  animation: reticlePulse 2s infinite ease-in-out;
+}
+
+@keyframes reticlePulse {
+  0%, 100% { transform: scale(1); opacity: 0.8; }
+  50% { transform: scale(1.2); opacity: 1; }
+}
+
+.drop-prompt-text {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--gold-glow);
+  text-transform: uppercase;
+}
+
+.drop-hint-sub {
+  font-size: 0.85rem;
+  color: var(--parchment-deep);
+  font-style: italic;
+}
+
+.deployed-forces-grid {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  z-index: 5;
+  justify-content: center;
+}
+
+.deployed-token {
+  background: linear-gradient(180deg, #2b1f18 0%, #150f0c 100%);
+  border: 2px solid var(--gold-primary);
+  border-radius: var(--border-radius-sm);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.6);
+  animation: deployTokenPop 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+
+@keyframes deployTokenPop {
+  0% { transform: scale(0.4) translateY(20px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.deployed-token .token-avatar {
+  font-size: 1.4rem;
+}
+
+.deployed-token .token-title {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.deployed-token .token-tag {
+  font-size: 0.65rem;
+  background: var(--gold-dark);
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+
+/* ===================================================================
+   SPRINT 3.0: TRANSIENT HOTKEY COMBO TOAST (#hotkeyComboNotice)
+   =================================================================== */
+
+.hotkey-combo-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  background: linear-gradient(180deg, #2b1f18 0%, #140d0a 100%);
+  border: 2px solid var(--gold-glow);
+  border-radius: var(--border-radius-md);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8), 0 0 15px rgba(223, 173, 54, 0.4);
+  z-index: 9999;
+  animation: toastSlideUp 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+  transition: opacity 0.3s ease;
+}
+
+.hotkey-combo-toast.hidden {
+  display: none !important;
+}
+
+@keyframes toastSlideUp {
+  0% { transform: translateY(30px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.toast-keys {
+  display: flex;
+  gap: 4px;
+}
+
+.toast-key {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 900;
+  background: var(--crimson-royal);
+  color: #fff;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--gold-primary);
+  box-shadow: 0 2px 4px #000;
+}
+
+.toast-message {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--gold-glow);
+}
+
+/* ===================================================================
+   SPRINT 3.0: RTS HOTKEY REFERENCE HUD OVERLAY (#hotkeyHudOverlay)
+   =================================================================== */
+
+.hotkey-hud-panel {
+  margin-top: 24px;
+  background: linear-gradient(180deg, #1f1814 0%, #120e0b 100%);
+  border: 2px solid var(--gold-border);
+  color: var(--parchment-base);
+}
+
+.hud-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(223, 173, 54, 0.25);
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hud-title-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.hud-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  letter-spacing: 2px;
+  color: var(--gold-primary);
+  font-weight: 800;
+}
+
+.hud-main-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: #fff;
+  letter-spacing: 1px;
+}
+
+.hud-legend {
+  display: flex;
+  gap: 8px;
+}
+
+.legend-chip {
+  font-size: 0.72rem;
+  color: var(--parchment-deep);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(223, 173, 54, 0.2);
+}
+
+.legend-chip kbd {
+  font-family: var(--font-mono);
+  background: #33261b;
+  color: var(--gold-glow);
+  padding: 1px 4px;
+  border-radius: 2px;
+  border: 1px solid var(--gold-border);
+  font-weight: 700;
+}
+
+.hotkey-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.hotkey-badge {
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(223, 173, 54, 0.3);
+  border-radius: var(--border-radius-sm);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.hotkey-badge:hover,
+.hotkey-badge.hotkey-active-flash {
+  border-color: var(--gold-glow);
+  background: rgba(223, 173, 54, 0.15);
+  transform: translateY(-2px);
+  box-shadow: 0 0 10px rgba(223, 173, 54, 0.35);
+}
+
+.hotkey-keys {
+  display: flex;
+  gap: 4px;
+}
+
+.hotkey-keys kbd {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 800;
+  background: #2b1f18;
+  color: var(--gold-glow);
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--gold-border);
+}
+
+.hotkey-meta {
+  display: flex;
+  flex-direction: column;
+}
+
+.hotkey-action-name {
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.hotkey-action-type {
+  font-size: 0.68rem;
+  color: var(--parchment-deep);
 }
 
 /* ===================================================================
@@ -2011,6 +2672,16 @@ body.medieval-theme {
    =================================================================== */
 
 @media (max-width: 960px) {
+  .single-age-container {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .age-centerpiece {
+    flex-direction: column;
+    text-align: center;
+  }
+
   .arena-grid-layout {
     grid-template-columns: 1fr;
   }
@@ -2059,6 +2730,14 @@ body.medieval-theme {
 @media (max-width: 580px) {
   .building-crush-gallery-inner {
     grid-template-columns: 1fr;
+  }
+
+  .draggable-unit-dock {
+    grid-template-columns: 1fr;
+  }
+
+  .hotkey-grid {
+    grid-template-columns: 1fr 1fr;
   }
 
   .timeline-steps {

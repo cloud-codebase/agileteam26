@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Age of Empires IV - Strategic Matchup Trainer & Siege Rush Arena</title>
+  <title>Age of Empires IV - Strategic Matchup Trainer & RTS Hotkey Arena</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=MedievalSharp&family=Marcellus&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=MedievalSharp&family=Marcellus&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
 </head>
 <body class="medieval-theme">
 
@@ -18,12 +18,26 @@
         <span class="crest-icon">🛡️</span>
         <div class="brand-text">
           <h1 class="game-title">Age of Empires IV</h1>
-          <p class="game-subtitle">Grand Imperial Strategic Matchup & Siege Rush Trainer</p>
+          <p class="game-subtitle">Grand Imperial Strategic Matchup, Drag-and-Drop & RTS Hotkey Trainer</p>
         </div>
       </div>
 
-      <!-- Quick Action Controls -->
+      <!-- Quick Action Controls & Real-Time Stats Header -->
       <div class="header-actions">
+        <!-- Match Clock & APM Tracker Badge (#gameClockBadge / #matchTimerBadge) -->
+        <div id="gameClockBadge" class="clock-apm-badge score-pill" title="Live Match Duration & Actions Per Minute">
+          <span class="badge-icon">⏱️</span>
+          <div class="clock-display">
+            <span class="metric-tiny-label">CLOCK</span>
+            <span id="matchTimerText" class="badge-time">00:00</span>
+          </div>
+          <span class="badge-divider">|</span>
+          <div class="apm-display">
+            <span class="metric-tiny-label">APM</span>
+            <span id="apmCounterText" class="badge-apm">0 APM</span>
+          </div>
+        </div>
+
         <div class="score-pill">
           <span class="score-label">WAR RATING</span>
           <span id="totalScoreBadge" class="score-value">0 pts</span>
@@ -121,6 +135,49 @@
       </div>
     </section>
 
+    <!-- SPRINT 3.0: SINGLE-AGE FOCUS HEADER (#singleAgeHeader) -->
+    <section id="singleAgeHeader" class="single-age-banner parchment-panel" aria-label="Current Age Commander Focus">
+      <div class="single-age-container">
+        <!-- Age Navigation Controls: Prev Age -->
+        <button id="btnPrevAge" class="btn-royal btn-age-nav" aria-label="Previous Age Epoch" title="View Previous Unlocked Epoch">
+          <span class="nav-arrow">◀</span>
+          <span class="nav-text">Prev Age</span>
+        </button>
+
+        <!-- Active Epoch Emblem & Roman Shield Centerpiece -->
+        <div class="age-centerpiece">
+          <div class="age-roman-crest">
+            <span id="activeAgeRoman" class="roman-numeral">I</span>
+          </div>
+          <div class="age-title-stack">
+            <div class="age-badge-row">
+              <span class="age-focus-pill">SINGLE-AGE TACTICAL FOCUS</span>
+              <span id="activeAgePill" class="age-status-pill">ACTIVE COMMAND</span>
+            </div>
+            <h2 id="activeAgeTitle" class="active-age-heading">Age I: Dark Age Exploration</h2>
+            <p id="activeAgeSubtitle" class="active-age-desc">Prioritize economic gathering, sheep scout scouting, and early house/camp construction before advancing.</p>
+          </div>
+        </div>
+
+        <!-- Age Navigation Controls: Next Age -->
+        <button id="btnNextAgeNav" class="btn-royal btn-gilded btn-age-nav" aria-label="Next Age Epoch" title="Advance / View Next Age Stage">
+          <span class="nav-text">Next Age</span>
+          <span class="nav-arrow">▶</span>
+        </button>
+      </div>
+
+      <!-- Quick Step Indicator Dots -->
+      <div class="single-age-stepper" aria-label="Age Milestones Indicator">
+        <span class="age-dot active" data-age="1" title="Age I: Dark Age">I</span>
+        <span class="age-dot-connector"></span>
+        <span class="age-dot" data-age="2" title="Age II: Feudal Age">II</span>
+        <span class="age-dot-connector"></span>
+        <span class="age-dot" data-age="3" title="Age III: Castle Age">III</span>
+        <span class="age-dot-connector"></span>
+        <span class="age-dot" data-age="4" title="Age IV: Imperial Age">IV</span>
+      </div>
+    </section>
+
     <!-- AGE PROGRESSION TIMELINE NAV & INTERACTIVE STAGE SWITCHER -->
     <nav id="ageNavTimeline" class="age-timeline" aria-label="Age Progression Stages">
       <div class="timeline-header-bar">
@@ -159,8 +216,218 @@
       </ol>
     </nav>
 
+    <!-- SPRINT 3.0: DRAGGABLE UNIT & BUILDING DOCK (#draggableUnitDock) -->
+    <section class="parchment-panel unit-dock-panel" aria-label="Deployable Unit & Building Dock">
+      <div class="panel-ribbon">
+        <span class="ribbon-tail left"></span>
+        <h3 class="panel-title">Draggable Unit & Building Dock</h3>
+        <span class="ribbon-tail right"></span>
+      </div>
+      <div class="dock-header-row">
+        <p class="panel-tip">
+          <span class="tip-icon">🖱️</span> <strong>Drag & Drop:</strong> Drag any unit or infrastructure card below directly onto the <em>Tactical Drop Zone</em> or press its two-key hotkey combo (e.g. <code>[Q][Q]</code>).
+        </p>
+        <span class="dock-age-filter-label" id="dockFilterLabel">Age I Roster</span>
+      </div>
+
+      <div id="draggableUnitDock" class="draggable-unit-dock" role="region" aria-label="Available Cards for Active Age">
+        <!-- Seed Draggable Cards for Age 1 (Strictly Age 1: Villager, Scout, House, Mining Camp, Mill) -->
+        <div class="draggable-card" draggable="true" data-id="villager" data-type="unit" data-code="qv" data-cost-food="50" data-cost-wood="0" data-cost-gold="0" tabindex="0" role="button" aria-grabbed="false">
+          <div class="drag-handle-pill" title="Drag to deploy">⋮⋮ DRAG</div>
+          <div class="card-crest-avatar">👨‍🌾</div>
+          <div class="card-dock-info">
+            <h4 class="card-dock-title">Villager</h4>
+            <span class="card-dock-role">Economy & Construction</span>
+            <div class="card-dock-cost">
+              <span class="cost-item food">🌾 50</span>
+            </div>
+          </div>
+          <div class="hotkey-cue-badge" title="RTS Hotkey: Q then V">
+            <kbd class="key-cap">Q</kbd><kbd class="key-cap">V</kbd>
+          </div>
+        </div>
+
+        <div class="draggable-card" draggable="true" data-id="scout" data-type="unit" data-code="qs" data-cost-food="60" data-cost-wood="0" data-cost-gold="0" tabindex="0" role="button" aria-grabbed="false">
+          <div class="drag-handle-pill" title="Drag to deploy">⋮⋮ DRAG</div>
+          <div class="card-crest-avatar">🐎</div>
+          <div class="card-dock-info">
+            <h4 class="card-dock-title">Scout</h4>
+            <span class="card-dock-role">Map Recon & Sheep</span>
+            <div class="card-dock-cost">
+              <span class="cost-item food">🌾 60</span>
+            </div>
+          </div>
+          <div class="hotkey-cue-badge" title="RTS Hotkey: Q then S">
+            <kbd class="key-cap">Q</kbd><kbd class="key-cap">S</kbd>
+          </div>
+        </div>
+
+        <div class="draggable-card" draggable="true" data-id="house" data-type="building" data-code="qq" data-cost-food="0" data-cost-wood="50" data-cost-gold="0" tabindex="0" role="button" aria-grabbed="false">
+          <div class="drag-handle-pill" title="Drag to deploy">⋮⋮ DRAG</div>
+          <div class="card-crest-avatar">🛖</div>
+          <div class="card-dock-info">
+            <h4 class="card-dock-title">House</h4>
+            <span class="card-dock-role">+10 Population Cap</span>
+            <div class="card-dock-cost">
+              <span class="cost-item wood">🪵 50</span>
+            </div>
+          </div>
+          <div class="hotkey-cue-badge" title="RTS Hotkey: Q then Q">
+            <kbd class="key-cap">Q</kbd><kbd class="key-cap">Q</kbd>
+          </div>
+        </div>
+
+        <div class="draggable-card" draggable="true" data-id="mining_camp" data-type="building" data-code="qr" data-cost-food="0" data-cost-wood="50" data-cost-gold="0" tabindex="0" role="button" aria-grabbed="false">
+          <div class="drag-handle-pill" title="Drag to deploy">⋮⋮ DRAG</div>
+          <div class="card-crest-avatar">🪙</div>
+          <div class="card-dock-info">
+            <h4 class="card-dock-title">Mining Camp</h4>
+            <span class="card-dock-role">Gold & Stone Drop-off</span>
+            <div class="card-dock-cost">
+              <span class="cost-item wood">🪵 50</span>
+            </div>
+          </div>
+          <div class="hotkey-cue-badge" title="RTS Hotkey: Q then R">
+            <kbd class="key-cap">Q</kbd><kbd class="key-cap">R</kbd>
+          </div>
+        </div>
+
+        <div class="draggable-card" draggable="true" data-id="mill" data-type="building" data-code="qw" data-cost-food="0" data-cost-wood="50" data-cost-gold="0" tabindex="0" role="button" aria-grabbed="false">
+          <div class="drag-handle-pill" title="Drag to deploy">⋮⋮ DRAG</div>
+          <div class="card-crest-avatar">🌾</div>
+          <div class="card-dock-info">
+            <h4 class="card-dock-title">Mill</h4>
+            <span class="card-dock-role">Food & Berry Drop-off</span>
+            <div class="card-dock-cost">
+              <span class="cost-item wood">🪵 50</span>
+            </div>
+          </div>
+          <div class="hotkey-cue-badge" title="RTS Hotkey: Q then W">
+            <kbd class="key-cap">Q</kbd><kbd class="key-cap">W</kbd>
+          </div>
+        </div>
+
+        <div class="draggable-card" draggable="true" data-id="lumber_camp" data-type="building" data-code="qe" data-cost-food="0" data-cost-wood="50" data-cost-gold="0" tabindex="0" role="button" aria-grabbed="false">
+          <div class="drag-handle-pill" title="Drag to deploy">⋮⋮ DRAG</div>
+          <div class="card-crest-avatar">🪵</div>
+          <div class="card-dock-info">
+            <h4 class="card-dock-title">Lumber Camp</h4>
+            <span class="card-dock-role">Wood Lumber Drop-off</span>
+            <div class="card-dock-cost">
+              <span class="cost-item wood">🪵 50</span>
+            </div>
+          </div>
+          <div class="hotkey-cue-badge" title="RTS Hotkey: Q then E">
+            <kbd class="key-cap">Q</kbd><kbd class="key-cap">E</kbd>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPRINT 3.0: TACTICAL DROP ZONE (#tacticalDropZone) & DEPLOYED FORCES OVERLAY -->
+    <section id="tacticalDropZone" class="tactical-drop-zone parchment-panel" aria-label="Battlefield Tactical Drop Zone">
+      <div class="drop-zone-overlay-guide">
+        <div class="drop-target-reticle">
+          <span class="reticle-icon">🎯</span>
+          <span class="drop-prompt-text">DRAG CARDS HERE OR EXECUTE HOTKEY COMBOS TO DEPLOY</span>
+          <span class="drop-hint-sub">HTML5 Drag Target • Double Key Combos ('qq', 'qr', 'qw', 'qe', 'qa', 'qs')</span>
+        </div>
+      </div>
+
+      <!-- Live Deployed Forces Visual Overlay (#deployedForcesOverlay) -->
+      <div id="deployedForcesOverlay" class="deployed-forces-grid" aria-live="polite">
+        <!-- Dynamically rendered tokens / units placed by user -->
+      </div>
+    </section>
+
+    <!-- SPRINT 3.0: TRANSIENT HOTKEY TOAST NOTICE (#hotkeyComboNotice) -->
+    <div id="hotkeyComboNotice" class="hotkey-combo-toast hidden" aria-live="assertive" aria-atomic="true">
+      <div class="toast-keys"><kbd class="toast-key" id="toastKey1">Q</kbd><kbd class="toast-key" id="toastKey2">Q</kbd></div>
+      <div class="toast-message" id="toastMessage">House Queued! (+12 APM)</div>
+    </div>
+
+    <!-- SPRINT 3.0: RTS HOTKEY REFERENCE HUD OVERLAY (#hotkeyHudOverlay / #hotkeyReferenceHUD) -->
+    <section id="hotkeyHudOverlay" class="hotkey-hud-panel parchment-panel" aria-label="RTS Hotkey Reference Matrix">
+      <div class="hud-header-bar">
+        <div class="hud-title-group">
+          <span class="hud-eyebrow">COMMANDER KEYBOARD SHORTCUTS</span>
+          <h3 class="hud-main-title">⌨️ RTS Rapid Hotkey Matrix</h3>
+        </div>
+        <div class="hud-legend">
+          <span class="legend-chip"><kbd>Q</kbd> + Base Building</span>
+          <span class="legend-chip"><kbd>W</kbd> + Military</span>
+        </div>
+      </div>
+
+      <div id="hotkeyGrid" class="hotkey-grid">
+        <div class="hotkey-badge" data-key-code="qq">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>Q</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">House</span>
+            <span class="hotkey-action-type">Build (50W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qw">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>W</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Mill</span>
+            <span class="hotkey-action-type">Eco Drop (50W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qe">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>E</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Lumber Camp</span>
+            <span class="hotkey-action-type">Eco Drop (50W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qr">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>R</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Mining Camp</span>
+            <span class="hotkey-action-type">Gold/Stone (50W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qa">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>A</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Barracks</span>
+            <span class="hotkey-action-type">Infantry (150W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qs">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>S</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Archery Range</span>
+            <span class="hotkey-action-type">Missile (150W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qd">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>D</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Stables</span>
+            <span class="hotkey-action-type">Cavalry (150W)</span>
+          </div>
+        </div>
+
+        <div class="hotkey-badge" data-key-code="qt">
+          <div class="hotkey-keys"><kbd>Q</kbd><kbd>T</kbd></div>
+          <div class="hotkey-meta">
+            <span class="hotkey-action-name">Outpost</span>
+            <span class="hotkey-action-type">Tower (100W)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================================================================
-         DYNAMIC SPRINT 2.0 BATTLEFIELD & SIEGE RUSH ARENA (#siegeArena)
+         DYNAMIC BATTLEFIELD & SIEGE RUSH ARENA (#siegeArena)
          =================================================================== -->
     <section id="siegeArena" class="parchment-panel siege-arena-section" aria-label="Siege Rush Tactical Battlefield Arena">
       <!-- Ribbon Title -->
@@ -275,7 +542,6 @@
           </div>
 
           <div id="enemyDefensiveGrid" class="enemy-buildings-grid">
-            <!-- Container supporting both IDs for backward/forward compatibility -->
             <div id="buildingCrushGallery" class="building-crush-gallery-inner">
 
               <!-- Target 1: Enemy Outpost / Watchtower -->
@@ -299,20 +565,14 @@
                         <stop offset="100%" stop-color="#555d64"/>
                       </linearGradient>
                     </defs>
-                    <!-- Base Masonry -->
                     <rect x="25" y="80" width="70" height="30" rx="3" fill="url(#stoneBaseGrad)" stroke="#2b1f18" stroke-width="2"/>
-                    <!-- Tower Shaft -->
                     <polygon points="35,80 40,30 80,30 85,80" fill="url(#woodTowerGrad)" stroke="#382516" stroke-width="2"/>
-                    <!-- Watch Platform & Battlements -->
                     <rect x="30" y="24" width="60" height="8" rx="2" fill="#523924" stroke="#2a1b0e" stroke-width="1.5"/>
                     <rect x="34" y="16" width="10" height="10" fill="#6d4c30" stroke="#2a1b0e"/>
                     <rect x="55" y="16" width="10" height="10" fill="#6d4c30" stroke="#2a1b0e"/>
                     <rect x="76" y="16" width="10" height="10" fill="#6d4c30" stroke="#2a1b0e"/>
-                    <!-- Conical Roof -->
                     <polygon points="60,2 25,20 95,20" fill="#992328" stroke="#4a0e11" stroke-width="2"/>
-                    <!-- Arrowslit Window -->
                     <rect x="56" y="44" width="8" height="18" rx="2" fill="#150f0c"/>
-                    <!-- Flag Banner -->
                     <line x1="60" y1="2" x2="60" y2="-8" stroke="#dfad36" stroke-width="2"/>
                     <polygon points="60,-8 75,-4 60,0" fill="#dfad36"/>
                   </svg>
@@ -662,7 +922,6 @@
           </div>
           <p class="panel-tip">Choose which Landmark or key military buildings to erect this Age.</p>
           <div id="buildingSelectionBoard" class="card-options-grid">
-            <!-- Dynamically populated or seeded building cards -->
             <div class="choice-card selected" data-id="council_hall">
               <div class="card-crest">🏛️</div>
               <div class="card-meta">
@@ -702,7 +961,6 @@
           </div>
           <p class="panel-tip">Roster units to counter the enemy's expected division (Spearman > Knight > Archer > Spearman).</p>
           <div id="unitSelectionBoard" class="card-options-grid units-grid">
-            <!-- Populated via data/aoe4Data.js or app.js -->
             <div class="choice-card selected" data-id="spearman">
               <div class="card-crest">🗡️</div>
               <div class="card-meta">
@@ -891,7 +1149,6 @@
       <p class="flashcard-subtitle">Master AoE4 counter charts, civ match-ups, and timing pushes.</p>
 
       <div id="flashcardContainer" class="flashcard-container">
-        <!-- Flashcard Flip Board -->
         <div class="flashcard" id="activeFlashcard" tabindex="0" role="button" aria-label="Strategy Flashcard, click to flip">
           <div class="flashcard-inner">
             <div class="flashcard-front">
