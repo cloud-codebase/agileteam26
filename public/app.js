@@ -5,6 +5,10 @@
  *  - Dynamic unit, building, and upgrade tactical catalogs
  *  - Villager economic steppers with auto-percentages and target caps
  *  - Interactive card toggles for unit comps, landmarks, and assault focus
+ *  - Interactive Building Crush Engine (POST api/match/rush-crush) with health bar tracking
+ *  - Animated Marching Army Squads & weapon flourish combat states
+ *  - Floating Resource Flow particle animations (+Wood, +Gold, +Stone)
+ *  - Procedural Web Audio integration (siege impacts, crumbling masonry, resource chimes)
  *  - Tactical evaluation submission (POST api/evaluate) with feedback breakdown
  *  - 4-Age progression timeline synchronization
  *  - 3D strategy flashcard memory loop with flip animations
@@ -29,6 +33,13 @@
     selectedBuildings: new Set(),
     selectedUpgrades: new Set(),
     selectedFocus: null,
+    destroyedBuildingsCount: 0,
+    rubbleLoot: { wood: 0, gold: 0, stone: 0 },
+    activeBuildings: {
+      b_outpost: { id: 'b_outpost', name: 'Forward Outpost', hp: 1000, maxHp: 1000, armor: 20, woodDrop: 75, goldDrop: 50, stoneDrop: 25, destroyed: false },
+      b_stables: { id: 'b_stables', name: 'Royal Stables', hp: 1800, maxHp: 1800, armor: 35, woodDrop: 150, goldDrop: 100, stoneDrop: 50, destroyed: false },
+      b_keep: { id: 'b_keep', name: 'Imperial Keep', hp: 3000, maxHp: 3000, armor: 50, woodDrop: 200, goldDrop: 200, stoneDrop: 150, destroyed: false }
+    },
     flashcards: [
       {
         question: 'How do English Longbowmen effectively counter French Royal Knights in Feudal Age?',
@@ -209,6 +220,13 @@
     DOM.timelineAge3 = document.getElementById('timelineAge3');
     DOM.timelineAge4 = document.getElementById('timelineAge4');
 
+    // Siege Crush Arena Elements
+    DOM.siegeArena = document.getElementById('siegeArena');
+    DOM.crushStatusBanner = document.getElementById('crushStatusBanner');
+    DOM.armySquadContainer = document.getElementById('armySquadContainer');
+    DOM.buildingCrushGallery = document.getElementById('buildingCrushGallery');
+    DOM.resourceFlowContainer = document.getElementById('resourceFlowContainer');
+
     // Villager Eco Manager
     DOM.villagerEcoManager = document.getElementById('villagerEcoManager');
     DOM.totalVillsCounter = document.getElementById('totalVillsCounter');
@@ -258,7 +276,6 @@
 
   // Safe Relative Fetch Helper (Never use leading slashes for subpath safety)
   async function apiFetch(endpoint, options = {}) {
-    // Strip any unintentional leading slash
     const cleanPath = endpoint.startsWith('/') ? endpoint.slice(1) : endpoint;
     const response = await fetch(cleanPath, {
       ...options,
@@ -283,6 +300,261 @@
         window.AoEAudio[methodName](...args);
       } catch (e) {
         console.warn('Audio call error:', e);
+      }
+    }
+  }
+
+  // Spawn Floating Resource Particles (+150 Wood, +100 Gold, etc.)
+  function spawnResourceParticle(text, x, y, icon = '🪙') {
+    const container = DOM.resourceFlowContainer || document.body;
+    const particle = document.createElement('div');
+    particle.className = 'floating-res-particle';
+    particle.innerHTML = `<span>${icon}</span> <span>${text}</span>`;
+
+    // Position at given coordinates or center of viewport
+    const leftPos = typeof x === 'number' ? Math.max(40, Math.min(window.innerWidth - 120, x)) : window.innerWidth / 2;
+    const topPos = typeof y === 'number' ? Math.max(60, Math.min(window.innerHeight - 80, y)) : window.innerHeight / 2;
+
+    particle.style.left = `${leftPos}px`;
+    particle.style.top = `${topPos}px`;
+
+    container.appendChild(particle);
+
+    // Auto cleanup after animation ends (1.8s)
+    setTimeout(() => {
+      if (particle.parentNode) {
+        particle.parentNode.removeChild(particle);
+      }
+    }, 1800);
+  }
+
+  // Trigger Army Squad Flourish Animation during assault
+  function triggerSquadAttackFlourish() {
+    if (!DOM.armySquadContainer) return;
+    const units = DOM.armySquadContainer.querySelectorAll('.squad-unit');
+    units.forEach((u, idx) => {
+      setTimeout(() => {
+        u.classList.add('squad-attacking');
+        setTimeout(() => u.classList.remove('squad-attacking'), 700);
+      }, idx * 100);
+    });
+  }
+
+  // Interactive Building Crush Handler
+  async function handleBuildingCrush(buildingCardElement, event) {
+    if (!buildingCardElement || buildingCardElement.classList.contains('building-destroyed')) {
+      return;
+    }
+
+    const bId = buildingCardElement.dataset.buildingId;
+    let bState = state.activeBuildings[bId];
+    if (!bState) {
+      bState = {
+        id: bId,
+        name: buildingCardElement.querySelector('.building-name')?.textContent || bId,
+        hp: parseInt(buildingCardElement.dataset.hp, 10) || 1000,
+        maxHp: parseInt(buildingCardElement.dataset.maxHp, 10) || 1000,
+        armor: parseInt(buildingCardElement.dataset.armor, 10) || 20,
+        woodDrop: parseInt(buildingCardElement.dataset.woodDrop, 10) || 75,
+        goldDrop: parseInt(buildingCardElement.dataset.goldDrop, 10) || 50,
+        stoneDrop: parseInt(buildingCardElement.dataset.stoneDrop, 10) || 25,
+        destroyed: false
+      };
+      state.activeBuildings[bId] = bState;
+    }
+
+    if (bState.destroyed) return;
+
+    // Trigger visual squad attack flourish and weapon sounds
+    triggerSquadAttackFlourish();
+    safePlaySound('playCrushImpact', 1.0);
+
+    // Add immediate impact shake class
+    buildingCardElement.classList.remove('crush-impact');
+    // Force reflow to re-trigger animation
+    void buildingCardElement.offsetWidth;
+    buildingCardElement.classList.add('crush-impact');
+
+    // Determine attacking squad from selected state or fallback
+    const squadUnit = state.selectedUnits.size > 0 ? Array.from(state.selectedUnits)[0] : 'spearman';
+    const siegeEngine = state.currentAge >= 3 ? 'trebuchet' : (state.currentAge >= 2 ? 'battering_ram' : null);
+
+    const payload = {
+      matchId: state.matchId,
+      age: state.currentAge,
+      targetBuildingId: bId.replace(/^b_/, ''), // match server catalog IDs (outpost, stables, keep)
+      attackingSquad: { unitType: squadUnit, count: 12 },
+      siegeWeapon: siegeEngine
+    };
+
+    let combatResult = null;
+    try {
+      combatResult = await apiFetch('api/match/rush-crush', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+    } catch (err) {
+      console.warn('Backend rush-crush failed, executing client-side simulation:', err);
+      // Client-side fallback calculation
+      const baseDmg = siegeEngine ? 600 : 350;
+      const damageDealt = Math.min(bState.hp, baseDmg);
+      const remainingHp = Math.max(0, bState.hp - damageDealt);
+      combatResult = {
+        damageDealt,
+        buildingDestroyed: remainingHp === 0,
+        remainingHp,
+        maxHp: bState.maxHp,
+        rubbleDrop: {
+          wood: remainingHp === 0 ? bState.woodDrop : Math.round(bState.woodDrop * 0.4),
+          gold: remainingHp === 0 ? bState.goldDrop : Math.round(bState.goldDrop * 0.4),
+          stone: remainingHp === 0 ? bState.stoneDrop : Math.round(bState.stoneDrop * 0.4)
+        },
+        feedback: remainingHp === 0
+          ? `💥 Collapse! ${bState.name} was razed to the ground!`
+          : `🔥 Struck ${bState.name} for ${damageDealt} siege damage!`
+      };
+    }
+
+    // Update building local state
+    bState.hp = combatResult.remainingHp;
+    bState.destroyed = combatResult.buildingDestroyed;
+    buildingCardElement.dataset.hp = bState.hp;
+
+    // Update HP Bar and Fill
+    const hpFill = buildingCardElement.querySelector('.hp-fill');
+    const hpText = buildingCardElement.querySelector('.hp-text');
+    const hpPercent = Math.max(0, Math.round((bState.hp / bState.maxHp) * 100));
+
+    if (hpFill) {
+      hpFill.style.width = `${hpPercent}%`;
+      hpFill.classList.remove('hp-warning', 'hp-critical');
+      if (hpPercent <= 25) {
+        hpFill.classList.add('hp-critical');
+      } else if (hpPercent <= 55) {
+        hpFill.classList.add('hp-warning');
+      }
+    }
+
+    if (hpText) {
+      hpText.textContent = `${bState.hp} / ${bState.maxHp} HP`;
+    }
+
+    // Spawn floating resource particles at click coordinates or building card center
+    const rect = buildingCardElement.getBoundingClientRect();
+    const clickX = (event && event.clientX) || (rect.left + rect.width / 2);
+    const clickY = (event && event.clientY) || (rect.top + rect.height / 3);
+
+    const loot = combatResult.rubbleDrop || {};
+    if (loot.wood > 0) spawnResourceParticle(`+${loot.wood} Wood`, clickX - 40, clickY - 20, '🪵');
+    if (loot.gold > 0) setTimeout(() => spawnResourceParticle(`+${loot.gold} Gold`, clickX + 30, clickY - 50, '🪙'), 150);
+    if (loot.stone > 0) setTimeout(() => spawnResourceParticle(`+${loot.stone} Stone`, clickX - 10, clickY - 80, '🪨'), 300);
+
+    safePlaySound('playResourceCollect');
+
+    // Update total score and status banner
+    state.totalScore += Math.round(combatResult.damageDealt / 10);
+    if (DOM.totalScoreBadge) {
+      DOM.totalScoreBadge.textContent = `${state.totalScore} pts`;
+    }
+
+    if (DOM.crushStatusBanner) {
+      const bannerText = DOM.crushStatusBanner.querySelector('.banner-text');
+      if (bannerText) {
+        bannerText.textContent = combatResult.feedback || `Assault landed! ${combatResult.damageDealt} damage dealt.`;
+      }
+    }
+
+    // If destroyed, trigger building collapse animations and sound
+    if (bState.destroyed) {
+      buildingCardElement.classList.add('building-destroyed');
+      const actionBtn = buildingCardElement.querySelector('.btn-crush-action');
+      if (actionBtn) {
+        actionBtn.disabled = true;
+        actionBtn.innerHTML = '<span>💥</span> Razed to Rubble';
+      }
+
+      state.destroyedBuildingsCount += 1;
+      safePlaySound('playBuildingCollapse');
+
+      // Triumphant notification
+      setTimeout(() => {
+        spawnResourceParticle(`🏆 Objective Cleared! +500 PTS`, clickX, clickY - 110, '👑');
+      }, 450);
+    }
+  }
+
+  // Setup Siege Arena Building Card Listeners
+  function initSiegeArena() {
+    if (!DOM.buildingCrushGallery) return;
+
+    const cards = DOM.buildingCrushGallery.querySelectorAll('.crush-target-card');
+    cards.forEach(card => {
+      // Click on entire card
+      card.addEventListener('click', (e) => {
+        handleBuildingCrush(card, e);
+      });
+
+      // Keyboard accessibility (Enter / Space)
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleBuildingCrush(card, null);
+        }
+      });
+
+      // Click on inner action button
+      const btn = card.querySelector('.btn-crush-action');
+      if (btn) {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleBuildingCrush(card, e);
+        });
+      }
+    });
+  }
+
+  // Reset Siege Arena Buildings for a new match or stage
+  function resetSiegeArena() {
+    state.activeBuildings = {
+      b_outpost: { id: 'b_outpost', name: 'Forward Outpost', hp: 1000, maxHp: 1000, armor: 20, woodDrop: 75, goldDrop: 50, stoneDrop: 25, destroyed: false },
+      b_stables: { id: 'b_stables', name: 'Royal Stables', hp: 1800, maxHp: 1800, armor: 35, woodDrop: 150, goldDrop: 100, stoneDrop: 50, destroyed: false },
+      b_keep: { id: 'b_keep', name: 'Imperial Keep', hp: 3000, maxHp: 3000, armor: 50, woodDrop: 200, goldDrop: 200, stoneDrop: 150, destroyed: false }
+    };
+
+    if (!DOM.buildingCrushGallery) return;
+    const cards = DOM.buildingCrushGallery.querySelectorAll('.crush-target-card');
+    cards.forEach(card => {
+      const bId = card.dataset.buildingId;
+      const bData = state.activeBuildings[bId];
+      if (!bData) return;
+
+      card.classList.remove('building-destroyed', 'crush-impact');
+      card.dataset.hp = bData.maxHp;
+
+      const hpFill = card.querySelector('.hp-fill');
+      if (hpFill) {
+        hpFill.style.width = '100%';
+        hpFill.classList.remove('hp-warning', 'hp-critical');
+      }
+
+      const hpText = card.querySelector('.hp-text');
+      if (hpText) {
+        hpText.textContent = `${bData.maxHp} / ${bData.maxHp} HP`;
+      }
+
+      const btn = card.querySelector('.btn-crush-action');
+      if (btn) {
+        btn.disabled = false;
+        if (bId === 'b_outpost') btn.innerHTML = '<span>🔥</span> Bombard Outpost';
+        else if (bId === 'b_stables') btn.innerHTML = '<span>🔥</span> Ram Stables';
+        else btn.innerHTML = '<span>💣</span> Bombard Citadel';
+      }
+    });
+
+    if (DOM.crushStatusBanner) {
+      const bannerText = DOM.crushStatusBanner.querySelector('.banner-text');
+      if (bannerText) {
+        bannerText.textContent = 'Catapults & Ram Squad primed. Choose an enemy fortification to demolish!';
       }
     }
   }
@@ -538,6 +810,7 @@
     state.currentAge = 1;
     state.totalScore = 0;
     state.scoresByAge = {};
+    state.destroyedBuildingsCount = 0;
 
     if (DOM.totalScoreBadge) {
       DOM.totalScoreBadge.textContent = '0 pts';
@@ -555,7 +828,6 @@
       }
     } catch (err) {
       console.warn('Backend match start failed, falling back to local matchup simulation:', err);
-      // Offline fallback: pick random opponent civ
       const civKeys = Object.keys(CIV_META).filter(c => c !== playerCiv);
       state.opponentCiv = civKeys[Math.floor(Math.random() * civKeys.length)] || 'french';
       state.matchId = 'offline_match_' + Date.now();
@@ -563,6 +835,7 @@
 
     updateMatchBadges();
     populateAgeDecisions(1);
+    resetSiegeArena();
     safePlaySound('playWarHorn');
   }
 
@@ -594,7 +867,11 @@
       buildings: Array.from(state.selectedBuildings),
       upgrades: Array.from(state.selectedUpgrades),
       villagerSplit,
-      destroyFocus: state.selectedFocus
+      destroyFocus: state.selectedFocus,
+      rushCrushTarget: {
+        destroyed: state.destroyedBuildingsCount > 0,
+        count: state.destroyedBuildingsCount
+      }
     };
 
     let evaluationResult = null;
@@ -605,7 +882,6 @@
       });
     } catch (err) {
       console.warn('Backend evaluate failed, executing offline evaluation algorithm:', err);
-      // Fallback local evaluation
       evaluationResult = computeLocalEvaluation(payload);
     }
 
@@ -628,6 +904,7 @@
     // Military check
     if (p.units.length >= 2) score += 15;
     if (p.buildings.length >= 2) score += 10;
+    if (p.rushCrushTarget && p.rushCrushTarget.destroyed) score += 10;
 
     score = Math.min(100, Math.max(20, score));
     const nextAge = p.age < 4 ? p.age + 1 : null;
@@ -638,7 +915,7 @@
       totalMatchScore: state.totalScore + score,
       feedback: [
         `✓ Age ${p.age} tactical deployment engaged against ${state.opponentCiv.toUpperCase()}.`,
-        score >= 75 ? '★ Superior counter composition and villager macro!' : '⚠️ Villager split was slightly off ideal timing.'
+        score >= 75 ? '★ Superior counter composition, villager macro and siege assault!' : '⚠️ Villager split was slightly off ideal timing.'
       ],
       optimalRecommendation: {
         villagers: cfg.eco,
@@ -730,6 +1007,7 @@
     if (DOM.modalOverlay) DOM.modalOverlay.classList.add('hidden');
 
     populateAgeDecisions(state.currentAge);
+    resetSiegeArena();
     safePlaySound('playWarHorn');
   }
 
@@ -859,7 +1137,7 @@
 
     // Villager Eco Steppers
     document.querySelectorAll('.btn-step').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', () => {
         const targetId = btn.dataset.target;
         const delta = btn.classList.contains('btn-plus') ? 1 : -1;
         handleVillagerStep(targetId, delta);
@@ -876,6 +1154,9 @@
         }
       });
     });
+
+    // Wire up interactive siege arena cards
+    initSiegeArena();
   }
 
   // Fetch Session Leaderboard on Load (Demonstrating API connectivity)
@@ -901,6 +1182,9 @@
   window.AoETrainer = {
     state,
     startMatch,
+    handleBuildingCrush,
+    resetSiegeArena,
+    spawnResourceParticle,
     evaluateOrders,
     advanceToNextAge,
     openFlashcardsModal,

@@ -1,7 +1,8 @@
 /**
  * AoE4 Strategic Matchup Trainer - Web Audio Synthesizer Sound Engine
  * Provides rich procedural medieval acoustic effects without external audio assets.
- * Handles horns, clashing swords, march drums, select clicks, victory fanfare, and defeat chords.
+ * Handles horns, clashing swords, march drums, select clicks, victory fanfare,
+ * defeat chords, siege impacts, crumbling masonry, and resource chime bursts.
  */
 
 (function () {
@@ -142,6 +143,184 @@
       osc2.start(now);
       osc1.stop(now + 0.3);
       osc2.stop(now + 0.3);
+    },
+
+    /**
+     * Procedural Siege Impact / Ram Smash / Cannon Blast
+     * Combines deep low-frequency seismic thud, resonant metal strike, and filtered noise burst.
+     */
+    playCrushImpact: function (intensity = 1.0) {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      // 1. Heavy bass boom / seismic impact oscillator
+      const bassOsc = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bassOsc.type = 'triangle';
+      bassOsc.frequency.setValueAtTime(160, now);
+      bassOsc.frequency.exponentialRampToValueAtTime(30, now + 0.35);
+
+      bassGain.gain.setValueAtTime(0.4 * intensity, now);
+      bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+      bassOsc.connect(bassGain);
+      bassGain.connect(ctx.destination);
+
+      bassOsc.start(now);
+      bassOsc.stop(now + 0.45);
+
+      // 2. High crunch / wood splinters & stone crack noise burst
+      try {
+        const bufferSize = Math.floor(ctx.sampleRate * 0.25);
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.3));
+        }
+
+        const whiteNoise = ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(200, now + 0.25);
+        filter.Q.setValueAtTime(2.5, now);
+
+        const noiseGain = ctx.createGain();
+        noiseGain.gain.setValueAtTime(0.35 * intensity, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+        whiteNoise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(ctx.destination);
+
+        whiteNoise.start(now);
+        whiteNoise.stop(now + 0.28);
+      } catch (e) {
+        // Fallback oscillator if audio buffer fails
+        const altOsc = ctx.createOscillator();
+        const altGain = ctx.createGain();
+        altOsc.type = 'square';
+        altOsc.frequency.setValueAtTime(350, now);
+        altOsc.frequency.exponentialRampToValueAtTime(80, now + 0.2);
+        altGain.gain.setValueAtTime(0.2, now);
+        altGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        altOsc.connect(altGain);
+        altGain.connect(ctx.destination);
+        altOsc.start(now);
+        altOsc.stop(now + 0.22);
+      }
+    },
+
+    /**
+     * Procedural Building Collapse / Masonry Rubble Crumble
+     * Simulates cascading stones, collapsing wooden timber and earth tumbling down.
+     */
+    playBuildingCollapse: function () {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      // 1. Seismic low-end rumble (multiple staggered sub-bass waves)
+      [0, 0.12, 0.28, 0.48].forEach((offset, idx) => {
+        const t = now + offset;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        const startFreq = 110 - (idx * 15);
+        osc.frequency.setValueAtTime(startFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(25, t + 0.45);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(320, t);
+        filter.frequency.exponentialRampToValueAtTime(70, t + 0.45);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.35 / (idx * 0.3 + 1), t + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.55);
+      });
+
+      // 2. Cascading stone clatter noise bursts (crumbling masonry)
+      try {
+        const totalDuration = 0.9;
+        const bufferSize = Math.floor(ctx.sampleRate * totalDuration);
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const tRel = i / bufferSize;
+          // Modulated noise density mimicking tumbling stones
+          const modulation = Math.sin(tRel * 30) * 0.4 + 0.6;
+          data[i] = (Math.random() * 2 - 1) * modulation * Math.exp(-tRel * 2.2);
+        }
+
+        const rubbleSource = ctx.createBufferSource();
+        rubbleSource.buffer = noiseBuffer;
+
+        const rubbleFilter = ctx.createBiquadFilter();
+        rubbleFilter.type = 'lowpass';
+        rubbleFilter.frequency.setValueAtTime(1200, now);
+        rubbleFilter.frequency.exponentialRampToValueAtTime(300, now + totalDuration);
+
+        const rubbleGain = ctx.createGain();
+        rubbleGain.gain.setValueAtTime(0.4, now);
+        rubbleGain.gain.exponentialRampToValueAtTime(0.001, now + totalDuration);
+
+        rubbleSource.connect(rubbleFilter);
+        rubbleFilter.connect(rubbleGain);
+        rubbleGain.connect(ctx.destination);
+
+        rubbleSource.start(now);
+        rubbleSource.stop(now + totalDuration + 0.05);
+      } catch (e) {
+        console.warn('Collapse noise synthesis error:', e);
+      }
+    },
+
+    /**
+     * Procedural Resource Collect Chime
+     * Bright dual bell chime arpeggio triggered when plundering rubble
+     */
+    playResourceCollect: function () {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      // Bright major ascending chime: E5 -> G#5 -> B5 (triad)
+      const pitches = [659.25, 830.61, 987.77];
+      pitches.forEach((freq, idx) => {
+        const t = now + idx * 0.07;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.linearRampToValueAtTime(0.18, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(t);
+        osc.stop(t + 0.3);
+      });
     },
 
     /**
