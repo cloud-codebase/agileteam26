@@ -5,7 +5,10 @@ const {
   CIV_DATA,
   UNITS_CATALOG,
   BUILDINGS_CATALOG,
+  SIEGE_WEAPONS_CATALOG,
   COUNTER_MATRIX,
+  findBuildingProfile,
+  calculateRushCrushCombat,
   evaluatePlayerTurn
 } = require('./data/aoe4Data');
 
@@ -18,11 +21,11 @@ app.use(express.json());
 // In-memory active matches and session leaderboard
 const activeMatches = new Map();
 const sessionLeaderboard = [
-  { player: 'GrandMasterHera', score: 385, playerCiv: 'english', opponentCiv: 'french', date: '2025-05-10' },
-  { player: 'BeastyqtTactics', score: 370, playerCiv: 'hre', opponentCiv: 'abbasid', date: '2025-05-11' },
-  { player: 'VortiX_AoE', score: 355, playerCiv: 'rus', opponentCiv: 'mongols', date: '2025-05-12' },
-  { player: 'LucifroN7', score: 340, playerCiv: 'french', opponentCiv: 'english', date: '2025-05-13' },
-  { player: 'MarineLordRaid', score: 330, playerCiv: 'mongols', opponentCiv: 'hre', date: '2025-05-14' }
+  { player: 'GrandMasterHera', score: 385, playerCiv: 'english', opponentCiv: 'french', date: '2025-05-10', buildingsDestroyed: 8 },
+  { player: 'BeastyqtTactics', score: 370, playerCiv: 'hre', opponentCiv: 'abbasid', date: '2025-05-11', buildingsDestroyed: 6 },
+  { player: 'VortiX_AoE', score: 355, playerCiv: 'rus', opponentCiv: 'mongols', date: '2025-05-12', buildingsDestroyed: 7 },
+  { player: 'LucifroN7', score: 340, playerCiv: 'french', opponentCiv: 'english', date: '2025-05-13', buildingsDestroyed: 5 },
+  { player: 'MarineLordRaid', score: 330, playerCiv: 'mongols', opponentCiv: 'hre', date: '2025-05-14', buildingsDestroyed: 9 }
 ];
 
 // Serve static frontend assets from public/
@@ -67,6 +70,7 @@ app.get('/api/catalog/:age', (req, res) => {
     age,
     units,
     buildings,
+    siegeWeapons: Object.values(SIEGE_WEAPONS_CATALOG),
     counterMatrix: COUNTER_MATRIX
   });
 });
@@ -92,7 +96,10 @@ app.post('/api/match/start', (req, res) => {
     currentAge: 1,
     scores: [],
     totalScore: 0,
-    startTime: Date.now()
+    startTime: Date.now(),
+    destroyedBuildings: [],
+    rubbleCollected: { wood: 0, gold: 0, stone: 0 },
+    activeBuildingHps: new Map() // targetBuildingId -> currentHp
   };
 
   activeMatches.set(matchId, matchRecord);
@@ -107,6 +114,58 @@ app.post('/api/match/start', (req, res) => {
   });
 });
 
+// POST api/match/rush-crush - Evaluate or process interactive rush crush action
+app.post('/api/match/rush-crush', (req, res) => {
+  const {
+    matchId,
+    age = 2,
+    targetBuildingId = 'outpost',
+    attackingSquad = { unitType: 'spearman', count: 10 },
+    siegeWeapon = null
+  } = req.body;
+
+  let match = activeMatches.get(matchId);
+  const currentHp = match && match.activeBuildingHps.has(targetBuildingId)
+    ? match.activeBuildingHps.get(targetBuildingId)
+    : null;
+
+  const combatResult = calculateRushCrushCombat({
+    age: parseInt(age, 10),
+    targetBuildingId,
+    currentHp,
+    attackingSquad,
+    siegeWeapon
+  });
+
+  if (match) {
+    if (combatResult.buildingDestroyed) {
+      match.activeBuildingHps.delete(targetBuildingId);
+      match.destroyedBuildings.push({
+        id: targetBuildingId,
+        age,
+        name: combatResult.buildingProfile.name
+      });
+    } else {
+      match.activeBuildingHps.set(targetBuildingId, combatResult.remainingHp);
+    }
+
+    match.rubbleCollected.wood += combatResult.rubbleDrop.wood;
+    match.rubbleCollected.gold += combatResult.rubbleDrop.gold;
+    match.rubbleCollected.stone += combatResult.rubbleDrop.stone;
+  }
+
+  res.json({
+    damageDealt: combatResult.damageDealt,
+    buildingDestroyed: combatResult.buildingDestroyed,
+    remainingHp: combatResult.remainingHp,
+    maxHp: combatResult.maxHp,
+    rubbleDrop: combatResult.rubbleDrop,
+    feedback: combatResult.feedback,
+    building: combatResult.buildingProfile,
+    totalRubble: match ? match.rubbleCollected : combatResult.rubbleDrop
+  });
+});
+
 // POST api/evaluate - Evaluate age decisions and advance timeline
 app.post('/api/evaluate', (req, res) => {
   const {
@@ -118,7 +177,8 @@ app.post('/api/evaluate', (req, res) => {
     buildings = [],
     villagerSplit = { food: 0, wood: 0, gold: 0, stone: 0 },
     destroyFocus = null,
-    upgrades = []
+    upgrades = [],
+    rushCrushTarget = null
   } = req.body;
 
   let currentMatch = activeMatches.get(matchId);
@@ -133,7 +193,8 @@ app.post('/api/evaluate', (req, res) => {
     buildings,
     villagerSplit,
     destroyFocus,
-    upgrades
+    upgrades,
+    rushCrushTarget
   });
 
   if (currentMatch) {
@@ -144,10 +205,12 @@ app.post('/api/evaluate', (req, res) => {
     // Record to session leaderboard if match finished
     if (evaluation.victorySummary) {
       sessionLeaderboard.push({
-        player: 'Player (' + effectivePlayerCiv.toUpperCase() + ')',
+        player: 'Commander (' + effectivePlayerCiv.toUpperCase() + ')',
         score: currentMatch.totalScore,
         playerCiv: effectivePlayerCiv,
         opponentCiv: effectiveOpponentCiv,
+        buildingsDestroyed: currentMatch.destroyedBuildings.length,
+        rubbleCollected: currentMatch.rubbleCollected,
         date: new Date().toISOString().split('T')[0]
       });
       sessionLeaderboard.sort((a, b) => b.score - a.score);
@@ -157,7 +220,9 @@ app.post('/api/evaluate', (req, res) => {
 
   res.json({
     ...evaluation,
-    totalMatchScore: currentMatch ? currentMatch.totalScore : evaluation.score
+    totalMatchScore: currentMatch ? currentMatch.totalScore : evaluation.score,
+    destroyedBuildingsCount: currentMatch ? currentMatch.destroyedBuildings.length : 0,
+    rubbleCollected: currentMatch ? currentMatch.rubbleCollected : { wood: 0, gold: 0, stone: 0 }
   });
 });
 
@@ -175,7 +240,7 @@ app.get('*', (req, res) => {
 
 // Start the server
 const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🏰 AoE4 Strategic Matchup Trainer listening on port ${PORT}`);
+  console.log(`🏰 AoE4 Strategic Matchup Trainer & Siege Engine listening on port ${PORT}`);
 });
 
 module.exports = { app, server };

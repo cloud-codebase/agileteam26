@@ -1,5 +1,5 @@
 // AoE4 Strategic Matchup Engine & Data Model
-// Comprehensive civilization details, counter matrix, optimal villager allocations, and evaluation logic
+// Comprehensive civilization details, counter matrix, building HP/armor profiles, siege rush models, and combat calculations
 
 const CIV_DATA = {
   english: {
@@ -164,7 +164,7 @@ const CIV_DATA = {
     preferredAges: {
       1: {
         focus: 'Ovoo placed on stone outcrop, early horseman or spearman harass, yurt hunting',
-        eco: { food: 10, wood: 5, gold: 3, stone: 0 }, // Stone gathered automatically via Ovoo
+        eco: { food: 10, wood: 5, gold: 3, stone: 0 },
         recommendedBuildings: ['ovoo', 'ger', 'barracks'],
         recommendedUnits: ['villager', 'khan', 'spearman'],
         keyUpgrades: ['wheelbarrow', 'improved_wheelbarrow']
@@ -376,97 +376,275 @@ const COUNTER_MATRIX = {
     town_center: 3.5,
     wall: 4.0,
     infantry: 0.8
+  },
+  battering_ram: {
+    outpost: 3.5,
+    town_center: 2.5,
+    keep: 2.8,
+    barracks: 3.2,
+    archery_range: 3.2,
+    stable: 3.2
   }
 };
 
 // Available Units per Age
 const UNITS_CATALOG = {
   1: [
-    { id: 'villager', name: 'Villager', type: 'worker', cost: { food: 50, wood: 0, gold: 0, stone: 0 }, role: 'Gathering & Constructing' },
-    { id: 'scout', name: 'Scout', type: 'recon', cost: { food: 90, wood: 0, gold: 0, stone: 0 }, role: 'Reconnaissance & Sheep Harvester' },
-    { id: 'spearman', name: 'Spearman', type: 'light_infantry', cost: { food: 60, wood: 20, gold: 0, stone: 0 }, role: 'Anti-Cavalry Wall' },
-    { id: 'prelate', name: 'Prelate', type: 'religious', civ: 'hre', cost: { food: 100, wood: 0, gold: 0, stone: 0 }, role: 'Economic Holy Inspiration (+40% gather)' }
+    { id: 'villager', name: 'Villager', type: 'worker', cost: { food: 50, wood: 0, gold: 0, stone: 0 }, role: 'Gathering & Constructing', baseTorchDamage: 10, dps: 5 },
+    { id: 'scout', name: 'Scout', type: 'recon', cost: { food: 90, wood: 0, gold: 0, stone: 0 }, role: 'Reconnaissance & Sheep Harvester', baseTorchDamage: 8, dps: 6 },
+    { id: 'spearman', name: 'Spearman', type: 'light_infantry', cost: { food: 60, wood: 20, gold: 0, stone: 0 }, role: 'Anti-Cavalry Wall', baseTorchDamage: 10, dps: 8 },
+    { id: 'prelate', name: 'Prelate', type: 'religious', civ: 'hre', cost: { food: 100, wood: 0, gold: 0, stone: 0 }, role: 'Economic Holy Inspiration (+40% gather)', baseTorchDamage: 4, dps: 2 }
   ],
   2: [
-    { id: 'spearman', name: 'Hardened Spearman', type: 'light_infantry', cost: { food: 60, wood: 20, gold: 0, stone: 0 }, role: 'Braced Anti-Cavalry' },
-    { id: 'archer', name: 'Archer', type: 'light_ranged', cost: { food: 30, wood: 50, gold: 0, stone: 0 }, role: 'Anti-Light Infantry' },
-    { id: 'longbowman', name: 'Longbowman', type: 'light_ranged', civ: 'english', cost: { food: 40, wood: 50, gold: 0, stone: 0 }, role: 'Extended Range Barrage & Stakes' },
-    { id: 'horseman', name: 'Horseman', type: 'light_cavalry', cost: { food: 100, wood: 20, gold: 0, stone: 0 }, role: 'Anti-Archer Raiding & Siege Sniping' },
-    { id: 'royal_knight', name: 'Royal Knight', type: 'heavy_cavalry', civ: 'french', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Heavy Charge & Self-Regen' },
-    { id: 'early_knight', name: 'Early Knight', type: 'heavy_cavalry', civ: 'rus', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Armored Vanguard Rush' },
-    { id: 'keshik', name: 'Keshik', type: 'heavy_cavalry', civ: 'mongols', cost: { food: 120, wood: 0, gold: 80, stone: 0 }, role: 'Lifesteal Skirmisher' },
-    { id: 'man_at_arms', name: 'Early Man-at-Arms', type: 'heavy_infantry', cost: { food: 100, wood: 0, gold: 20, stone: 0 }, role: 'Armored Frontline' },
-    { id: 'camel_archer', name: 'Camel Archer', type: 'cavalry_ranged', civ: 'abbasid', cost: { food: 180, wood: 60, gold: 0, stone: 0 }, role: 'Mobile Debuff & Harass' }
+    { id: 'spearman', name: 'Hardened Spearman', type: 'light_infantry', cost: { food: 60, wood: 20, gold: 0, stone: 0 }, role: 'Braced Anti-Cavalry', baseTorchDamage: 13, dps: 11 },
+    { id: 'archer', name: 'Archer', type: 'light_ranged', cost: { food: 30, wood: 50, gold: 0, stone: 0 }, role: 'Anti-Light Infantry', baseTorchDamage: 10, dps: 7 },
+    { id: 'longbowman', name: 'Longbowman', type: 'light_ranged', civ: 'english', cost: { food: 40, wood: 50, gold: 0, stone: 0 }, role: 'Extended Range Barrage & Stakes', baseTorchDamage: 10, dps: 8 },
+    { id: 'horseman', name: 'Horseman', type: 'light_cavalry', cost: { food: 100, wood: 20, gold: 0, stone: 0 }, role: 'Anti-Archer Raiding & Siege Sniping', baseTorchDamage: 15, dps: 13 },
+    { id: 'royal_knight', name: 'Royal Knight', type: 'heavy_cavalry', civ: 'french', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Heavy Charge & Self-Regen', baseTorchDamage: 22, dps: 21 },
+    { id: 'early_knight', name: 'Early Knight', type: 'heavy_cavalry', civ: 'rus', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Armored Vanguard Rush', baseTorchDamage: 20, dps: 19 },
+    { id: 'keshik', name: 'Keshik', type: 'heavy_cavalry', civ: 'mongols', cost: { food: 120, wood: 0, gold: 80, stone: 0 }, role: 'Lifesteal Skirmisher', baseTorchDamage: 18, dps: 17 },
+    { id: 'man_at_arms', name: 'Early Man-at-Arms', type: 'heavy_infantry', cost: { food: 100, wood: 0, gold: 20, stone: 0 }, role: 'Armored Frontline', baseTorchDamage: 16, dps: 12 },
+    { id: 'camel_archer', name: 'Camel Archer', type: 'cavalry_ranged', civ: 'abbasid', cost: { food: 180, wood: 60, gold: 0, stone: 0 }, role: 'Mobile Debuff & Harass', baseTorchDamage: 12, dps: 14 },
+    { id: 'battering_ram', name: 'Battering Ram', type: 'siege_ram', cost: { food: 0, wood: 250, gold: 0, stone: 0 }, role: 'Fortification Crusher', baseTorchDamage: 100, dps: 50 }
   ],
   3: [
-    { id: 'man_at_arms', name: 'Veteran Man-at-Arms', type: 'heavy_infantry', cost: { food: 100, wood: 0, gold: 20, stone: 0 }, role: 'Heavy Infantry Anchor' },
-    { id: 'crossbowman', name: 'Crossbowman', type: 'armored_ranged', cost: { food: 80, wood: 0, gold: 40, stone: 0 }, role: 'Anti-Heavy Armor Sniper' },
-    { id: 'arbaletrier', name: 'Arbalétrier', type: 'armored_ranged', civ: 'french', cost: { food: 80, wood: 0, gold: 40, stone: 0 }, role: 'Pavise Shield Armor Piercer' },
-    { id: 'landsknecht', name: 'Landsknecht', type: 'light_infantry', civ: 'hre', cost: { food: 60, wood: 0, gold: 100, stone: 0 }, role: 'Devastating AoE Greatsword Splash' },
-    { id: 'knight', name: 'Lancer / Knight', type: 'heavy_cavalry', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Armored Shock Cavalry' },
-    { id: 'camel_rider', name: 'Camel Rider', type: 'cavalry_support', civ: 'abbasid', cost: { food: 160, wood: 0, gold: 60, stone: 0 }, role: 'Cavalry Debuff & Disruption' },
-    { id: 'ghulam', name: 'Ghulam', type: 'heavy_infantry', civ: 'abbasid', cost: { food: 120, wood: 0, gold: 30, stone: 0 }, role: 'Double Strike Rapid Slayer' },
-    { id: 'warrior_monk', name: 'Warrior Monk', type: 'religious_cav', civ: 'rus', cost: { food: 140, wood: 0, gold: 80, stone: 0 }, role: 'Relic Carrier & Combat Blessing' },
-    { id: 'springald', name: 'Springald', type: 'anti_siege', cost: { food: 0, wood: 250, gold: 250, stone: 0 }, role: 'Anti-Siege Precision Sniper' },
-    { id: 'mangonel', name: 'Mangonel', type: 'aoe_siege', cost: { food: 0, wood: 400, gold: 200, stone: 0 }, role: 'Clustered Infantry Devastation' },
-    { id: 'trebuchet', name: 'Trebuchet', type: 'fortress_siege', cost: { food: 0, wood: 400, gold: 150, stone: 0 }, role: 'Long-Range Castle Breaker' }
+    { id: 'man_at_arms', name: 'Veteran Man-at-Arms', type: 'heavy_infantry', cost: { food: 100, wood: 0, gold: 20, stone: 0 }, role: 'Heavy Infantry Anchor', baseTorchDamage: 20, dps: 16 },
+    { id: 'crossbowman', name: 'Crossbowman', type: 'armored_ranged', cost: { food: 80, wood: 0, gold: 40, stone: 0 }, role: 'Anti-Heavy Armor Sniper', baseTorchDamage: 14, dps: 15 },
+    { id: 'arbaletrier', name: 'Arbalétrier', type: 'armored_ranged', civ: 'french', cost: { food: 80, wood: 0, gold: 40, stone: 0 }, role: 'Pavise Shield Armor Piercer', baseTorchDamage: 15, dps: 16 },
+    { id: 'landsknecht', name: 'Landsknecht', type: 'light_infantry', civ: 'hre', cost: { food: 60, wood: 0, gold: 100, stone: 0 }, role: 'Devastating AoE Greatsword Splash', baseTorchDamage: 18, dps: 22 },
+    { id: 'knight', name: 'Lancer / Knight', type: 'heavy_cavalry', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Armored Shock Cavalry', baseTorchDamage: 25, dps: 24 },
+    { id: 'camel_rider', name: 'Camel Rider', type: 'cavalry_support', civ: 'abbasid', cost: { food: 160, wood: 0, gold: 60, stone: 0 }, role: 'Cavalry Debuff & Disruption', baseTorchDamage: 20, dps: 18 },
+    { id: 'ghulam', name: 'Ghulam', type: 'heavy_infantry', civ: 'abbasid', cost: { food: 120, wood: 0, gold: 30, stone: 0 }, role: 'Double Strike Rapid Slayer', baseTorchDamage: 22, dps: 22 },
+    { id: 'warrior_monk', name: 'Warrior Monk', type: 'religious_cav', civ: 'rus', cost: { food: 140, wood: 0, gold: 80, stone: 0 }, role: 'Relic Carrier & Combat Blessing', baseTorchDamage: 18, dps: 15 },
+    { id: 'springald', name: 'Springald', type: 'anti_siege', cost: { food: 0, wood: 250, gold: 250, stone: 0 }, role: 'Anti-Siege Precision Sniper', baseTorchDamage: 30, dps: 25 },
+    { id: 'mangonel', name: 'Mangonel', type: 'aoe_siege', cost: { food: 0, wood: 400, gold: 200, stone: 0 }, role: 'Clustered Infantry Devastation', baseTorchDamage: 35, dps: 30 },
+    { id: 'trebuchet', name: 'Trebuchet', type: 'fortress_siege', cost: { food: 0, wood: 400, gold: 150, stone: 0 }, role: 'Long-Range Castle Breaker', baseTorchDamage: 200, dps: 60 }
   ],
   4: [
-    { id: 'bombard', name: 'Bombard', type: 'heavy_siege', cost: { food: 0, wood: 300, gold: 600, stone: 0 }, role: 'High Explosive Wall Crusher' },
-    { id: 'culverin', name: 'Culverin', type: 'anti_siege', cost: { food: 0, wood: 400, gold: 600, stone: 0 }, role: 'Premier Heavy Anti-Siege' },
-    { id: 'cannon', name: 'Royal Cannon', type: 'heavy_siege', civ: 'french', cost: { food: 0, wood: 300, gold: 600, stone: 0 }, role: 'Rapid Packing Heavy Gun' },
-    { id: 'streltsy', name: 'Streltsy', type: 'gunpowder', civ: 'rus', cost: { food: 90, wood: 0, gold: 90, stone: 0 }, role: 'Static Fire Rate Gunpowder Swarm' },
-    { id: 'elite_royal_knight', name: 'Elite Royal Knight', type: 'heavy_cavalry', civ: 'french', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Apex Heavy Cavalry' },
-    { id: 'elite_longbowman', name: 'Elite Longbowman', type: 'light_ranged', civ: 'english', cost: { food: 40, wood: 50, gold: 0, stone: 0 }, role: 'Supreme Volley Barrage' },
-    { id: 'elite_man_at_arms', name: 'Elite Man-at-Arms', type: 'heavy_infantry', cost: { food: 100, wood: 0, gold: 20, stone: 0 }, role: 'Unstoppable Iron Bulwark' }
+    { id: 'bombard', name: 'Bombard', type: 'heavy_siege', cost: { food: 0, wood: 300, gold: 600, stone: 0 }, role: 'High Explosive Wall Crusher', baseTorchDamage: 340, dps: 90 },
+    { id: 'culverin', name: 'Culverin', type: 'anti_siege', cost: { food: 0, wood: 400, gold: 600, stone: 0 }, role: 'Premier Heavy Anti-Siege', baseTorchDamage: 80, dps: 40 },
+    { id: 'cannon', name: 'Royal Cannon', type: 'heavy_siege', civ: 'french', cost: { food: 0, wood: 300, gold: 600, stone: 0 }, role: 'Rapid Packing Heavy Gun', baseTorchDamage: 360, dps: 100 },
+    { id: 'streltsy', name: 'Streltsy', type: 'gunpowder', civ: 'rus', cost: { food: 90, wood: 0, gold: 90, stone: 0 }, role: 'Static Fire Rate Gunpowder Swarm', baseTorchDamage: 24, dps: 28 },
+    { id: 'elite_royal_knight', name: 'Elite Royal Knight', type: 'heavy_cavalry', civ: 'french', cost: { food: 140, wood: 0, gold: 100, stone: 0 }, role: 'Apex Heavy Cavalry', baseTorchDamage: 30, dps: 29 },
+    { id: 'elite_longbowman', name: 'Elite Longbowman', type: 'light_ranged', civ: 'english', cost: { food: 40, wood: 50, gold: 0, stone: 0 }, role: 'Supreme Volley Barrage', baseTorchDamage: 16, dps: 14 },
+    { id: 'elite_man_at_arms', name: 'Elite Man-at-Arms', type: 'heavy_infantry', cost: { food: 100, wood: 0, gold: 20, stone: 0 }, role: 'Unstoppable Iron Bulwark', baseTorchDamage: 26, dps: 22 }
   ]
 };
 
-// Available Buildings per Age
+// Available Buildings per Age with Hit Points, Armor, and Rubble Salvage
 const BUILDINGS_CATALOG = {
   1: [
-    { id: 'mill', name: 'Mill', cost: { wood: 50 }, purpose: 'Food Dropoff & Farming Tech' },
-    { id: 'mining_camp', name: 'Mining Camp', cost: { wood: 50 }, purpose: 'Gold & Stone Extraction' },
-    { id: 'lumber_camp', name: 'Lumber Camp', cost: { wood: 50 }, purpose: 'Wood Dropoff & Forestry' },
-    { id: 'house', name: 'House', cost: { wood: 50 }, purpose: '+10 Population Room' },
-    { id: 'barracks', name: 'Barracks', cost: { wood: 150 }, purpose: 'Infantry Training' },
-    { id: 'outpost', name: 'Outpost', cost: { wood: 100 }, purpose: 'Vision & Arrow Defenses' }
+    { id: 'mill', name: 'Mill', cost: { wood: 50 }, maxHp: 750, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 35, gold: 15, stone: 0 }, svgKey: 'mill', purpose: 'Food Dropoff & Farming Tech' },
+    { id: 'mining_camp', name: 'Mining Camp', cost: { wood: 50 }, maxHp: 750, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 25, gold: 25, stone: 10 }, svgKey: 'mining_camp', purpose: 'Gold & Stone Extraction' },
+    { id: 'lumber_camp', name: 'Lumber Camp', cost: { wood: 50 }, maxHp: 750, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 45, gold: 10, stone: 0 }, svgKey: 'lumber_camp', purpose: 'Wood Dropoff & Forestry' },
+    { id: 'house', name: 'House', cost: { wood: 50 }, maxHp: 500, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.2, rubbleDrop: { wood: 25, gold: 5, stone: 0 }, svgKey: 'house', purpose: '+10 Population Room' },
+    { id: 'barracks', name: 'Barracks', cost: { wood: 150 }, maxHp: 1500, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 75, gold: 25, stone: 0 }, svgKey: 'barracks', purpose: 'Infantry Training' },
+    { id: 'outpost', name: 'Outpost', cost: { wood: 100 }, maxHp: 1000, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.1, rubbleDrop: { wood: 50, gold: 20, stone: 10 }, svgKey: 'outpost', purpose: 'Vision & Arrow Defenses' }
   ],
   2: [
-    { id: 'council_hall', name: 'Council Hall (Landmark)', civ: 'english', cost: { food: 400, gold: 200 }, purpose: '2x Speed Longbowman Factory' },
-    { id: 'school_of_cavalry', name: 'School of Cavalry (Landmark)', civ: 'french', cost: { food: 400, gold: 200 }, purpose: '20% Cheaper & Faster Knights' },
-    { id: 'aachen_chapel', name: 'Aachen Chapel (Landmark)', civ: 'hre', cost: { food: 400, gold: 200 }, purpose: 'Mass Aura Prelate Buff' },
-    { id: 'silver_tree', name: 'The Silver Tree (Landmark)', civ: 'mongols', cost: { food: 400, gold: 200 }, purpose: '50% Faster & Cheaper Traders' },
-    { id: 'golden_gate', name: 'The Golden Gate (Landmark)', civ: 'rus', cost: { food: 400, gold: 200 }, purpose: 'Favorable Resource Tickets' },
-    { id: 'house_of_wisdom', name: 'House of Wisdom (Landmark)', civ: 'abbasid', cost: { food: 400, gold: 200 }, purpose: 'Wing Advancement & Free Tech' },
-    { id: 'archery_range', name: 'Archery Range', cost: { wood: 150 }, purpose: 'Train Bow & Crossbow Units' },
-    { id: 'stable', name: 'Stable', cost: { wood: 150 }, purpose: 'Train Mounted Units' },
-    { id: 'blacksmith', name: 'Blacksmith', cost: { wood: 150 }, purpose: 'Armor & Weapon Upgrades' },
-    { id: 'town_center', name: 'Town Center (2nd TC)', cost: { wood: 400, stone: 300 }, purpose: 'Booming Worker Production' },
-    { id: 'market', name: 'Market', cost: { wood: 100 }, purpose: 'Trade Routes & Commodity Exchange' }
+    { id: 'council_hall', name: 'Council Hall (Landmark)', civ: 'english', cost: { food: 400, gold: 200 }, maxHp: 5000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 0.9, rubbleDrop: { wood: 150, gold: 100, stone: 40 }, svgKey: 'council_hall', purpose: '2x Speed Longbowman Factory' },
+    { id: 'school_of_cavalry', name: 'School of Cavalry (Landmark)', civ: 'french', cost: { food: 400, gold: 200 }, maxHp: 5000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 0.9, rubbleDrop: { wood: 150, gold: 100, stone: 40 }, svgKey: 'school_of_cavalry', purpose: '20% Cheaper & Faster Knights' },
+    { id: 'aachen_chapel', name: 'Aachen Chapel (Landmark)', civ: 'hre', cost: { food: 400, gold: 200 }, maxHp: 5000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 0.9, rubbleDrop: { wood: 150, gold: 120, stone: 30 }, svgKey: 'aachen_chapel', purpose: 'Mass Aura Prelate Buff' },
+    { id: 'silver_tree', name: 'The Silver Tree (Landmark)', civ: 'mongols', cost: { food: 400, gold: 200 }, maxHp: 4000, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.1, rubbleDrop: { wood: 160, gold: 120, stone: 20 }, svgKey: 'silver_tree', purpose: '50% Faster & Cheaper Traders' },
+    { id: 'golden_gate', name: 'The Golden Gate (Landmark)', civ: 'rus', cost: { food: 400, gold: 200 }, maxHp: 5000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 0.9, rubbleDrop: { wood: 150, gold: 110, stone: 40 }, svgKey: 'golden_gate', purpose: 'Favorable Resource Tickets' },
+    { id: 'house_of_wisdom', name: 'House of Wisdom (Landmark)', civ: 'abbasid', cost: { food: 400, gold: 200 }, maxHp: 5000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 0.9, rubbleDrop: { wood: 150, gold: 110, stone: 40 }, svgKey: 'house_of_wisdom', purpose: 'Wing Advancement & Free Tech' },
+    { id: 'archery_range', name: 'Archery Range', cost: { wood: 150 }, maxHp: 1500, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 80, gold: 30, stone: 0 }, svgKey: 'archery_range', purpose: 'Train Bow & Crossbow Units' },
+    { id: 'stable', name: 'Stable', cost: { wood: 150 }, maxHp: 1500, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 80, gold: 30, stone: 0 }, svgKey: 'stable', purpose: 'Train Mounted Units' },
+    { id: 'blacksmith', name: 'Blacksmith', cost: { wood: 150 }, maxHp: 1500, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 60, gold: 40, stone: 20 }, svgKey: 'blacksmith', purpose: 'Armor & Weapon Upgrades' },
+    { id: 'town_center', name: 'Town Center (2nd TC)', cost: { wood: 400, stone: 300 }, maxHp: 3000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 0.9, rubbleDrop: { wood: 180, gold: 100, stone: 120 }, svgKey: 'town_center', purpose: 'Booming Worker Production' },
+    { id: 'market', name: 'Market', cost: { wood: 100 }, maxHp: 1200, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 50, gold: 60, stone: 0 }, svgKey: 'market', purpose: 'Trade Routes & Commodity Exchange' }
   ],
   3: [
-    { id: 'white_tower', name: 'White Tower (Landmark)', civ: 'english', cost: { food: 1200, gold: 600 }, purpose: 'Full Keep + All Production Facilities' },
-    { id: 'royal_institute', name: 'Royal Institute (Landmark)', civ: 'french', cost: { food: 1200, gold: 600 }, purpose: 'Cheap Unique French Techs' },
-    { id: 'regnitz_cathedral', name: 'Regnitz Cathedral (Landmark)', civ: 'hre', cost: { food: 1200, gold: 600 }, purpose: 'Relics generate +200% Gold' },
-    { id: 'kurultai', name: 'Kurultai (Landmark)', civ: 'mongols', cost: { food: 1200, gold: 600 }, purpose: 'Aura of +20% Damage & Healing' },
-    { id: 'high_armory', name: 'High Armory (Landmark)', civ: 'rus', cost: { food: 1200, gold: 600 }, purpose: 'Discount Siege + Unique Tech' },
-    { id: 'siege_workshop', name: 'Siege Workshop', cost: { wood: 300 }, purpose: 'Construct Springalds & Mangonels' },
-    { id: 'keep', name: 'Keep (Stone Fortress)', cost: { stone: 800 }, purpose: 'Area Denial & Springald Emplacements' },
-    { id: 'monastery', name: 'Monastery', cost: { wood: 200 }, purpose: 'Train Monks & House Sacred Relics' }
+    { id: 'white_tower', name: 'White Tower (Landmark)', civ: 'english', cost: { food: 1200, gold: 600 }, maxHp: 7000, armor: { ranged: 50, melee: 10, fire: 0 }, siegeVulnerability: 0.8, rubbleDrop: { wood: 200, gold: 200, stone: 250 }, svgKey: 'white_tower', purpose: 'Full Keep + All Production Facilities' },
+    { id: 'royal_institute', name: 'Royal Institute (Landmark)', civ: 'french', cost: { food: 1200, gold: 600 }, maxHp: 6000, armor: { ranged: 50, melee: 8, fire: 0 }, siegeVulnerability: 0.85, rubbleDrop: { wood: 200, gold: 220, stone: 150 }, svgKey: 'royal_institute', purpose: 'Cheap Unique French Techs' },
+    { id: 'regnitz_cathedral', name: 'Regnitz Cathedral (Landmark)', civ: 'hre', cost: { food: 1200, gold: 600 }, maxHp: 6500, armor: { ranged: 50, melee: 8, fire: 0 }, siegeVulnerability: 0.85, rubbleDrop: { wood: 180, gold: 260, stone: 160 }, svgKey: 'regnitz_cathedral', purpose: 'Relics generate +200% Gold' },
+    { id: 'kurultai', name: 'Kurultai (Landmark)', civ: 'mongols', cost: { food: 1200, gold: 600 }, maxHp: 5000, armor: { ranged: 50, melee: 5, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 220, gold: 200, stone: 80 }, svgKey: 'kurultai', purpose: 'Aura of +20% Damage & Healing' },
+    { id: 'high_armory', name: 'High Armory (Landmark)', civ: 'rus', cost: { food: 1200, gold: 600 }, maxHp: 6000, armor: { ranged: 50, melee: 8, fire: 0 }, siegeVulnerability: 0.85, rubbleDrop: { wood: 240, gold: 200, stone: 140 }, svgKey: 'high_armory', purpose: 'Discount Siege + Unique Tech' },
+    { id: 'siege_workshop', name: 'Siege Workshop', cost: { wood: 300 }, maxHp: 2100, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 120, gold: 60, stone: 30 }, svgKey: 'siege_workshop', purpose: 'Construct Springalds & Mangonels' },
+    { id: 'keep', name: 'Keep (Stone Fortress)', cost: { stone: 800 }, maxHp: 5000, armor: { ranged: 50, melee: 10, fire: 0 }, siegeVulnerability: 0.75, rubbleDrop: { wood: 100, gold: 150, stone: 300 }, svgKey: 'keep', purpose: 'Area Denial & Springald Emplacements' },
+    { id: 'monastery', name: 'Monastery', cost: { wood: 200 }, maxHp: 1800, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 90, gold: 80, stone: 20 }, svgKey: 'monastery', purpose: 'Train Monks & House Sacred Relics' }
   ],
   4: [
-    { id: 'red_palace', name: 'Red Palace (Landmark)', civ: 'french', cost: { food: 2400, gold: 1200 }, purpose: 'Deadly Arbalest Garrison Barrage' },
-    { id: 'wynguard_palace', name: 'Wynguard Palace (Landmark)', civ: 'english', cost: { food: 2400, gold: 1200 }, purpose: 'Cheap Diverse Army Batches' },
-    { id: 'palace_of_swabia', name: 'Palace of Swabia (Landmark)', civ: 'hre', cost: { food: 2400, gold: 1200 }, purpose: '3x Speed 75% Cheaper Villagers' },
-    { id: 'spasskaya_tower', name: 'Spasskaya Tower (Landmark)', civ: 'rus', cost: { food: 2400, gold: 1200 }, purpose: 'Indestructible Cannon Bastion' },
-    { id: 'university', name: 'University', cost: { wood: 450 }, purpose: 'Elite Technologies & Chemistry' },
-    { id: 'wonder', name: 'Wonder of the World', cost: { food: 6000, wood: 6000, gold: 6000, stone: 6000 }, purpose: '15-Minute Countdown Victory' }
+    { id: 'red_palace', name: 'Red Palace (Landmark)', civ: 'french', cost: { food: 2400, gold: 1200 }, maxHp: 9000, armor: { ranged: 50, melee: 15, fire: 0 }, siegeVulnerability: 0.7, rubbleDrop: { wood: 300, gold: 400, stone: 400 }, svgKey: 'red_palace', purpose: 'Deadly Arbalest Garrison Barrage' },
+    { id: 'wynguard_palace', name: 'Wynguard Palace (Landmark)', civ: 'english', cost: { food: 2400, gold: 1200 }, maxHp: 8000, armor: { ranged: 50, melee: 12, fire: 0 }, siegeVulnerability: 0.75, rubbleDrop: { wood: 300, gold: 350, stone: 350 }, svgKey: 'wynguard_palace', purpose: 'Cheap Diverse Army Batches' },
+    { id: 'palace_of_swabia', name: 'Palace of Swabia (Landmark)', civ: 'hre', cost: { food: 2400, gold: 1200 }, maxHp: 8000, armor: { ranged: 50, melee: 12, fire: 0 }, siegeVulnerability: 0.75, rubbleDrop: { wood: 300, gold: 350, stone: 350 }, svgKey: 'palace_of_swabia', purpose: '3x Speed 75% Cheaper Villagers' },
+    { id: 'spasskaya_tower', name: 'Spasskaya Tower (Landmark)', civ: 'rus', cost: { food: 2400, gold: 1200 }, maxHp: 8500, armor: { ranged: 50, melee: 15, fire: 0 }, siegeVulnerability: 0.7, rubbleDrop: { wood: 300, gold: 350, stone: 400 }, svgKey: 'spasskaya_tower', purpose: 'Indestructible Cannon Bastion' },
+    { id: 'university', name: 'University', cost: { wood: 450 }, maxHp: 2500, armor: { ranged: 50, melee: 0, fire: 0 }, siegeVulnerability: 1.0, rubbleDrop: { wood: 150, gold: 120, stone: 50 }, svgKey: 'university', purpose: 'Elite Technologies & Chemistry' },
+    { id: 'wonder', name: 'Wonder of the World', cost: { food: 6000, wood: 6000, gold: 6000, stone: 6000 }, maxHp: 15000, armor: { ranged: 50, melee: 20, fire: 0 }, siegeVulnerability: 0.6, rubbleDrop: { wood: 1000, gold: 1500, stone: 1500 }, svgKey: 'wonder', purpose: '15-Minute Countdown Victory' }
   ]
 };
 
+// Siege Rush & Weapon Combat Specifications
+const SIEGE_WEAPONS_CATALOG = {
+  battering_ram: {
+    id: 'battering_ram',
+    name: 'Battering Ram',
+    baseDamage: 250,
+    siegeMultiplier: 2.5,
+    speed: 'slow',
+    description: 'Devastating against defensive structures, high ranged armor'
+  },
+  trebuchet: {
+    id: 'trebuchet',
+    name: 'Traction / Counterweight Trebuchet',
+    baseDamage: 450,
+    siegeMultiplier: 3.0,
+    speed: 'very_slow',
+    description: 'Ultra-long range keep breaker'
+  },
+  mangonel: {
+    id: 'mangonel',
+    name: 'Mangonel Catapult',
+    baseDamage: 120,
+    siegeMultiplier: 1.5,
+    speed: 'slow',
+    description: 'Moderate structural damage with wide splash'
+  },
+  bombard: {
+    id: 'bombard',
+    name: 'Heavy Gunpowder Bombard',
+    baseDamage: 650,
+    siegeMultiplier: 3.5,
+    speed: 'slow',
+    description: 'Supreme fortress and wall demolisher'
+  },
+  cannon: {
+    id: 'cannon',
+    name: 'Royal Cannon',
+    baseDamage: 700,
+    siegeMultiplier: 3.6,
+    speed: 'moderate',
+    description: 'Rapid-firing French heavy artillery'
+  }
+};
+
+// Lookup helper for building profile across all ages
+function findBuildingProfile(targetBuildingId, age = null) {
+  if (age && BUILDINGS_CATALOG[age]) {
+    const found = BUILDINGS_CATALOG[age].find(b => b.id === targetBuildingId);
+    if (found) return found;
+  }
+  for (const a of [1, 2, 3, 4]) {
+    const match = (BUILDINGS_CATALOG[a] || []).find(b => b.id === targetBuildingId);
+    if (match) return match;
+  }
+  // Generic fallback if building id is custom or unknown
+  return {
+    id: targetBuildingId,
+    name: targetBuildingId.replace(/_/g, ' ').toUpperCase(),
+    maxHp: 2000,
+    armor: { ranged: 50, melee: 0, fire: 0 },
+    siegeVulnerability: 1.0,
+    rubbleDrop: { wood: 50, gold: 30, stone: 10 },
+    svgKey: 'building'
+  };
+}
+
+// Unit lookup helper across catalog
+function findUnitProfile(unitType, age = null) {
+  if (age && UNITS_CATALOG[age]) {
+    const found = UNITS_CATALOG[age].find(u => u.id === unitType);
+    if (found) return found;
+  }
+  for (const a of [4, 3, 2, 1]) {
+    const match = (UNITS_CATALOG[a] || []).find(u => u.id === unitType);
+    if (match) return match;
+  }
+  return {
+    id: unitType,
+    name: unitType,
+    baseTorchDamage: 12,
+    dps: 10
+  };
+}
+
+/**
+ * Calculates structural siege damage and rubble yield for a rush-crush attack.
+ *
+ * @param {Object} params
+ * @param {number} params.age - Current matchup age (1..4)
+ * @param {string} params.targetBuildingId - ID of target building
+ * @param {number} [params.currentHp] - Current HP of the building if previously damaged
+ * @param {Object} [params.attackingSquad] - Squad composition { unitType: string, count: number }
+ * @param {string|null} [params.siegeWeapon] - Siege weapon type (battering_ram, trebuchet, bombard, etc.)
+ * @returns {Object} Combat result { damageDealt, buildingDestroyed, remainingHp, maxHp, rubbleDrop, feedback, buildingProfile }
+ */
+function calculateRushCrushCombat({
+  age = 2,
+  targetBuildingId,
+  currentHp = null,
+  attackingSquad = { unitType: 'spearman', count: 10 },
+  siegeWeapon = null
+}) {
+  const building = findBuildingProfile(targetBuildingId, age);
+  const maxHp = building.maxHp;
+  const startingHp = (typeof currentHp === 'number' && !isNaN(currentHp)) ? Math.max(0, currentHp) : maxHp;
+
+  // Calculate squad torch damage
+  const squadUnitType = (attackingSquad && attackingSquad.unitType) || 'spearman';
+  const squadCount = Math.max(1, (attackingSquad && attackingSquad.count) || 8);
+  const unitProfile = findUnitProfile(squadUnitType, age);
+  const torchDamagePerUnit = unitProfile.baseTorchDamage || 12;
+
+  // Torches bypass ranged armor, mitigated only by melee/fire armor if any
+  const armorMitigation = Math.max(0, (building.armor && building.armor.melee) || 0);
+  const effectiveTorchPerUnit = Math.max(4, torchDamagePerUnit - (armorMitigation * 0.5));
+  let totalSquadDamage = squadCount * effectiveTorchPerUnit;
+
+  // Calculate siege weapon damage
+  let siegeDamage = 0;
+  let siegeInfo = null;
+  if (siegeWeapon && SIEGE_WEAPONS_CATALOG[siegeWeapon]) {
+    siegeInfo = SIEGE_WEAPONS_CATALOG[siegeWeapon];
+    const vuln = building.siegeVulnerability || 1.0;
+    siegeDamage = Math.round(siegeInfo.baseDamage * siegeInfo.siegeMultiplier * vuln);
+  }
+
+  // Combined damage with age scaling
+  const ageMultiplier = 1 + ((age - 1) * 0.15);
+  const rawDamage = Math.round((totalSquadDamage + siegeDamage) * ageMultiplier);
+  const damageDealt = Math.min(startingHp, rawDamage);
+  const remainingHp = Math.max(0, startingHp - damageDealt);
+  const buildingDestroyed = remainingHp === 0;
+
+  // Rubble drop: awarded in full if destroyed, or proportional salvage on heavy strike
+  const rubbleDrop = {
+    wood: buildingDestroyed ? building.rubbleDrop.wood : Math.round(building.rubbleDrop.wood * (damageDealt / maxHp)),
+    gold: buildingDestroyed ? building.rubbleDrop.gold : Math.round(building.rubbleDrop.gold * (damageDealt / maxHp)),
+    stone: buildingDestroyed ? building.rubbleDrop.stone : Math.round(building.rubbleDrop.stone * (damageDealt / maxHp))
+  };
+
+  const feedback = [];
+  if (buildingDestroyed) {
+    feedback.push(`💥 Structural Collapse! ${building.name} reduced to rubble by ${squadCount}x ${unitProfile.name}${siegeInfo ? ` & ${siegeInfo.name}` : ''}!`);
+    feedback.push(`🧱 Plundered Salvage: +${rubbleDrop.wood} Wood, +${rubbleDrop.gold} Gold, +${rubbleDrop.stone} Stone.`);
+  } else {
+    feedback.push(`🔥 Assault ongoing against ${building.name}: Dealt ${damageDealt} siege damage (${remainingHp}/${maxHp} HP left).`);
+    if (!siegeWeapon && remainingHp > 1000) {
+      feedback.push(`💡 Tip: Deploy a Battering Ram or Trebuchet to crush high-HP fortifications faster.`);
+    }
+  }
+
+  return {
+    damageDealt,
+    buildingDestroyed,
+    remainingHp,
+    maxHp,
+    rubbleDrop,
+    feedback: feedback.join(' '),
+    buildingProfile: {
+      id: building.id,
+      name: building.name,
+      maxHp: building.maxHp,
+      armor: building.armor,
+      siegeVulnerability: building.siegeVulnerability,
+      svgKey: building.svgKey
+    }
+  };
+}
+
 // Strategic Evaluation Engine
-function evaluatePlayerTurn({ playerCiv, opponentCiv, age, units = [], buildings = [], villagerSplit = {}, upgrades = [], destroyFocus = null }) {
+function evaluatePlayerTurn({ playerCiv, opponentCiv, age, units = [], buildings = [], villagerSplit = {}, upgrades = [], destroyFocus = null, rushCrushTarget = null }) {
   const civInfo = CIV_DATA[playerCiv] || CIV_DATA.english;
   const oppInfo = CIV_DATA[opponentCiv] || CIV_DATA.french;
   const agePref = civInfo.preferredAges[age] || civInfo.preferredAges[1];
@@ -508,7 +686,6 @@ function evaluatePlayerTurn({ playerCiv, opponentCiv, age, units = [], buildings
   }
 
   // 2. Unit Composition & Matchup Counter Scoring (Weight: 35 points)
-  // Check if player picked units that directly counter the opponent's signature units for this age
   let combatScore = 0;
   const oppExpectedUnits = oppAgePref.recommendedUnits;
   let counterAdvantageCount = 0;
@@ -566,7 +743,7 @@ function evaluatePlayerTurn({ playerCiv, opponentCiv, age, units = [], buildings
     feedback.push(`🏗️ Consider building key structures like ${agePref.recommendedBuildings.join(', ')}.`);
   }
 
-  // 4. Strategic Target Focus / Scouting (Weight: 10 points)
+  // 4. Strategic Target Focus & Siege Crush Bonus (Weight: 10 points)
   let tacticalFocusScore = 0;
   if (destroyFocus && destroyFocus.targetType) {
     if (destroyFocus.targetType === 'eco_raid' || destroyFocus.targetType === 'landmark_snipe' || destroyFocus.targetType === 'relic_capture') {
@@ -580,8 +757,14 @@ function evaluatePlayerTurn({ playerCiv, opponentCiv, age, units = [], buildings
     tacticalFocusScore = 4;
     feedback.push(`👀 General field skirmishing maintained.`);
   }
-  score += tacticalFocusScore;
 
+  // Bonus points for destroyed rush crush target
+  if (rushCrushTarget && rushCrushTarget.destroyed) {
+    score += 5;
+    feedback.push(`💥 Decisive Siege Rush: Opponent ${rushCrushTarget.name || 'landmark'} was completely leveled!`);
+  }
+
+  score += tacticalFocusScore;
   score = Math.min(maxScore, Math.max(10, score));
 
   // Determine victory or next age
@@ -594,7 +777,7 @@ function evaluatePlayerTurn({ playerCiv, opponentCiv, age, units = [], buildings
       title: victoryLevel,
       finalScore: score,
       details: score >= 60
-        ? `You successfully dismantled ${oppInfo.name}'s empire through superior counter play, macro efficiency, and decisive timing pushes.`
+        ? `You successfully dismantled ${oppInfo.name}'s empire through superior counter play, siege rush execution, and macro efficiency.`
         : `${oppInfo.name}'s economic scaling and army mass overwhelmed your fortifications. Analyze the flashcard breakdown to master the matchup!`
     };
   }
@@ -625,6 +808,10 @@ module.exports = {
   CIV_DATA,
   UNITS_CATALOG,
   BUILDINGS_CATALOG,
+  SIEGE_WEAPONS_CATALOG,
   COUNTER_MATRIX,
+  findBuildingProfile,
+  findUnitProfile,
+  calculateRushCrushCombat,
   evaluatePlayerTurn
 };
