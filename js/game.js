@@ -1,7 +1,7 @@
 /**
  * GTA Warszawa - D'Artagnan Ursynów Edition
  * Main Game Loop, Input Controller & HUD Management
- * Athos (Senior Developer) - SCRUM-221
+ * Athos (Senior Developer) - SCRUM-221 / SCRUM-226
  */
 
 (function () {
@@ -68,6 +68,11 @@
         window.WarsawMap.init();
       }
 
+      // Initialize TrafficEngine if available
+      if (window.TrafficEngine && typeof window.TrafficEngine.init === 'function') {
+        window.TrafficEngine.init(window.WarsawMap);
+      }
+
       this.isRunning = true;
       requestAnimationFrame(this.loop.bind(this));
       console.log('GTA Warszawa initialized successfully');
@@ -102,7 +107,7 @@
 
           // Trigger enter/exit action on space press
           if (window.GameEntities && typeof window.GameEntities.toggleCarEntry === 'function') {
-            window.GameEntities.toggleCarEntry();
+            window.GameEntities.toggleCarEntry(window.TrafficEngine);
           } else {
             // Local fallback simulation
             this.fallbackPlayer.inCar = !this.fallbackPlayer.inCar;
@@ -204,13 +209,19 @@
         }
       }
 
-      // 2. Camera Update
+      // 2. Traffic Engine Update (SCRUM-226)
+      if (window.TrafficEngine && typeof window.TrafficEngine.update === 'function') {
+        const playerCar = (window.GameEntities && window.GameEntities.car) ? window.GameEntities.car : null;
+        window.TrafficEngine.update(0.016, window.WarsawMap, playerCar);
+      }
+
+      // 3. Camera Update
       const target = this.getActiveTarget();
       if (window.WarsawMap && window.WarsawMap.camera && typeof window.WarsawMap.camera.update === 'function') {
         window.WarsawMap.camera.update(target.x, target.y);
       }
 
-      // 3. HUD Updates
+      // 4. HUD Updates
       this.updateHUD(target);
     },
 
@@ -243,7 +254,12 @@
         this.drawFallbackMap(ctx, camera);
       }
 
-      // 2. Draw Entities
+      // 2. Draw Traffic Engine NPC Vehicles (SCRUM-226)
+      if (window.TrafficEngine && typeof window.TrafficEngine.draw === 'function') {
+        window.TrafficEngine.draw(ctx, camera);
+      }
+
+      // 3. Draw Entities
       if (window.GameEntities) {
         if (window.GameEntities.car && typeof window.GameEntities.car.draw === 'function') {
           window.GameEntities.car.draw(ctx, camera);
