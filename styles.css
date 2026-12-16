@@ -56,6 +56,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 .badge {
@@ -82,6 +83,21 @@ h1 {
   color: var(--accent-gold);
   font-weight: 600;
   letter-spacing: 0.5px;
+}
+
+/* Visible Sprint 3.0 Version Badge */
+#version-badge,
+.version-badge {
+  background: linear-gradient(135deg, #1e3a8a, #0284c7);
+  color: #f0fdf4;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid #38bdf8;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+  text-transform: uppercase;
 }
 
 .stats-pills {
@@ -124,6 +140,82 @@ h1 {
 
 .points-pill .pill-value {
   color: var(--accent-gold);
+}
+
+/* Retro Warsaw Guide & Teleport Bar (#retro-guide-bar) */
+#retro-guide-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 10px;
+  padding: 8px 14px;
+  gap: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.guide-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--accent-gold);
+  text-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+  white-space: nowrap;
+}
+
+.guide-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.guide-btn {
+  background: rgba(30, 41, 59, 0.9);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.guide-btn:hover {
+  background: #1e3a8a;
+  border-color: #60a5fa;
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+}
+
+.guide-btn:active {
+  transform: translateY(1px);
+}
+
+.guide-btn .btn-icon {
+  font-size: 14px;
+}
+
+#btn-teleport-ursynow:hover {
+  border-color: #34d399;
+  background: #064e3b;
+}
+
+#btn-teleport-pkin:hover {
+  border-color: #f59e0b;
+  background: #78350f;
+}
+
+#btn-teleport-centralny:hover {
+  border-color: #38bdf8;
+  background: #0c4a6e;
 }
 
 /* Viewport & Canvas */

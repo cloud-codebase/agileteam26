@@ -1,7 +1,7 @@
 /**
  * GTA Warszawa - D'Artagnan Ursynów Edition
  * Main Game Loop, Input Controller, HUD Management & Multi-Vehicle Coordinator
- * Athos (Senior Developer) - SCRUM-221 / SCRUM-226
+ * Athos (Senior Developer) - SCRUM-221 / SCRUM-226 / SCRUM-233
  * Aramis (Senior Developer) - SCRUM-227 (Multi-Vehicle Hijacking & HUD)
  */
 
@@ -63,6 +63,7 @@
       this.ctx = this.canvas.getContext('2d');
 
       this.setupEventListeners();
+      this.setupTeleportGuide();
 
       // Initialize map if available
       if (window.WarsawMap && typeof window.WarsawMap.init === 'function') {
@@ -76,7 +77,61 @@
 
       this.isRunning = true;
       requestAnimationFrame(this.loop.bind(this));
-      console.log('GTA Warszawa initialized successfully with Multi-Vehicle Hijacking');
+      console.log('GTA Warszawa initialized successfully with Multi-Vehicle Hijacking and Retro Guide');
+    },
+
+    /**
+     * Wires up #retro-guide-bar teleport buttons:
+     * #btn-teleport-ursynow, #btn-teleport-pkin, #btn-teleport-centralny
+     */
+    setupTeleportGuide: function () {
+      const btnUrsynow = document.getElementById('btn-teleport-ursynow');
+      const btnPkin = document.getElementById('btn-teleport-pkin');
+      const btnCentralny = document.getElementById('btn-teleport-centralny');
+
+      if (btnUrsynow) {
+        btnUrsynow.addEventListener('click', () => {
+          this.teleportToLandmark('ursynow', 600, 1900);
+        });
+      }
+
+      if (btnPkin) {
+        btnPkin.addEventListener('click', () => {
+          this.teleportToLandmark('pkin', 1430, 1120);
+        });
+      }
+
+      if (btnCentralny) {
+        btnCentralny.addEventListener('click', () => {
+          this.teleportToLandmark('centralny', 1250, 1120);
+        });
+      }
+    },
+
+    teleportToLandmark: function (landmarkKey, targetX, targetY) {
+      const activeEntity = this.getActiveTarget();
+      if (!activeEntity) return;
+
+      // Delegate to WarsawMap.teleportTo if implemented by SCRUM-234
+      if (window.WarsawMap && typeof window.WarsawMap.teleportTo === 'function') {
+        window.WarsawMap.teleportTo(landmarkKey, activeEntity);
+      } else {
+        // Safe direct coordinate update
+        activeEntity.x = targetX;
+        activeEntity.y = targetY;
+        activeEntity.speed = 0;
+
+        // If player is in car, also update player coordinates
+        if (window.GameEntities && window.GameEntities.player && window.GameEntities.player.inCar) {
+          window.GameEntities.player.x = targetX;
+          window.GameEntities.player.y = targetY;
+        }
+      }
+
+      // Immediately center camera on target
+      if (window.WarsawMap && window.WarsawMap.camera && typeof window.WarsawMap.camera.update === 'function') {
+        window.WarsawMap.camera.update(targetX, targetY);
+      }
     },
 
     setupEventListeners: function () {
