@@ -13,6 +13,7 @@
  *
  * Enhanced in SCRUM-229, SCRUM-234 & SCRUM-237:
  * - Landmark procedural rendering:
+ *   * SP340 Ursynów (ul. Lokajskiego): Educational campus with main academic wings, fencing & gymnasium hall with crossed épées emblem, running track / sports pitch, illuminated Polish school signboard "SZKOŁA PODSTAWOWA NR 340"
  *   * PKiN: Multi-tier socrealist setbacks, illuminated Millennium clock with hands, Corinthian colonnades, golden spire with pulsating aviation red beacon glow
  *   * Dworzec Centralny: Modernist wavy shell canopy roof with prestressed ribs, illuminated glass concourse hall, underground tracks, covered bus bay & glowing retro neon
  *   * Alternatywy 4: High-contrast prefabricated concrete slab (wielka płyta OWT-67), balcony loggias with laundry, staircase shafts (I, II, III), TV antennas, Anioł's janitor lodge, classic glowing retro neon banner
@@ -35,7 +36,7 @@
     // District zones for identification
     districts: [
       { id: 'centrum', name: 'Centrum (PKiN & Dworzec Centralny)', minX: 1000, maxX: 2200, minY: 700, maxY: 1500 },
-      { id: 'ursynow', name: 'Ursynów - Alternatywy 4 & Klub Szermierczy', minX: 400, maxX: 1600, minY: 1550, maxY: 2350 },
+      { id: 'ursynow', name: 'Ursynów - SP340, Alternatywy 4 & Klub Szermierczy', minX: 400, maxX: 1600, minY: 1550, maxY: 2350 },
       { id: 'mokotow', name: 'Mokotów', minX: 400, maxX: 1700, minY: 1100, maxY: 1550 },
       { id: 'zoliborz', name: 'Żoliborz', minX: 1100, maxX: 2200, minY: 100, maxY: 700 },
       { id: 'wola', name: 'Wola', minX: 200, maxX: 1000, minY: 500, maxY: 1200 },
@@ -132,6 +133,18 @@
 
       // Static Obstacles: Procedural retro landmarks & buildings
       this.obstacles = [
+        // --- SP340 COMPLEX (Szkoła Podstawowa nr 340 im. Bogdana Wodiczki - Klub Szermierczy) - SCRUM-237 ---
+        {
+          id: 'sp340',
+          x: 580,
+          y: 1680,
+          w: 200,
+          h: 140,
+          type: 'landmark_sp340',
+          name: 'Szkoła Podstawowa nr 340 im. Bogdana Wodiczki (Klub Szermierczy)',
+          color: '#1e3799'
+        },
+
         // --- PKiN COMPLEX (Pałac Kultury i Nauki - Socialist Realist tiers & spire) ---
         {
           id: 'pkin',
@@ -168,18 +181,6 @@
           color: '#b2bec3'
         },
 
-        // --- KLUB D'ARTAGNAN URSYNÓW (Fencing Club with crest & flags) ---
-        {
-          id: 'klub_dartagnan',
-          x: 620,
-          y: 1730,
-          w: 150,
-          h: 130,
-          type: 'landmark_dartagnan',
-          name: 'Szermierczy Klub D\'Artagnan Ursynów',
-          color: '#2d3436'
-        },
-
         // Additional Ursynów / Stokłosy blocks
         { x: 860, y: 1740, w: 120, h: 110, type: 'building', name: 'Ursynowskie Centrum Sportu', color: '#34495e' },
         { x: 850, y: 1990, w: 160, h: 120, type: 'landmark_alternatywy', name: 'Spółdzielnia Stokłosy - Blok 2', color: '#95a5a6' },
@@ -208,6 +209,16 @@
 
       // Landmarks definitions for visual HUD highlights, banners, and teleporter targets
       this.landmarks = [
+        {
+          key: 'sp340',
+          name: 'SP340 Ursynów (Klub Szermierczy)',
+          x: 680,
+          y: 1750,
+          teleportX: 680,
+          teleportY: 1840,
+          district: 'Ursynów',
+          icon: '🤺'
+        },
         {
           key: 'pkin',
           name: 'Pałac Kultury i Nauki (PKiN)',
@@ -240,11 +251,11 @@
         },
         {
           key: 'dartagnan',
-          name: 'Klub Szermierczy D\'Artagnan Ursynów',
-          x: 695,
-          y: 1795,
+          name: 'Klub Szermierczy D\'Artagnan / SP340',
+          x: 680,
+          y: 1750,
           teleportX: 680,
-          teleportY: 1880,
+          teleportY: 1840,
           district: 'Ursynów',
           icon: '🤺'
         },
@@ -302,18 +313,18 @@
           destinations: [
             { text: 'Centrum (PKiN)', arrow: '↑', color: '#f1c40f' },
             { text: 'Praga (PGE Narodowy)', arrow: '→', color: '#3498db' },
-            { text: 'Ursynów - Alternatywy 4', arrow: '↓', color: '#2ecc71' }
+            { text: 'Ursynów - SP340 / Alternatywy 4', arrow: '↓', color: '#2ecc71' }
           ]
         },
         // Intersection: Al. KEN / Ciszewskiego (Ursynów start area)
         {
           x: 770,
           y: 1880,
-          title: 'URSYNÓW PÓŁNOCNY',
+          title: 'URSYNÓW - LOKAJSKIEGO',
           destinations: [
-            { text: 'Alternatywy 4 / Klub D\'Artagnan', arrow: '←', color: '#e74c3c' },
-            { text: 'Centrum / PKiN / Dworzec', arrow: '↑', color: '#f1c40f' },
-            { text: 'Ursynów Południe (Natolin)', arrow: '↓', color: '#ffffff' }
+            { text: 'SP340 Klub Szermierczy', arrow: '←', color: '#2ecc71' },
+            { text: 'Alternatywy 4', arrow: '↙', color: '#e74c3c' },
+            { text: 'Centrum / PKiN / Dworzec', arrow: '↑', color: '#f1c40f' }
           ]
         },
         // Most Poniatowskiego Entrance on Wisłostrada
@@ -344,13 +355,13 @@
       if (!landmarkKey) return false;
       var key = String(landmarkKey).toLowerCase().trim();
 
-      // Coordinate mapping for quick navigation
+      // Coordinate mapping for quick navigation per DESIGN.md
       var targetCoords = {
         sp340: { x: 680, y: 1840 },
         ursynow: { x: 680, y: 1920 },
         pkin: { x: 1550, y: 1150 },
         centralny: { x: 1250, y: 1140 },
-        dartagnan: { x: 680, y: 1880 },
+        dartagnan: { x: 680, y: 1840 },
         praga: { x: 2520, y: 1420 },
         narodowy: { x: 2520, y: 1420 },
         wisla: { x: 2240, y: 820 }
@@ -571,6 +582,201 @@
       }
 
       return 'Warszawa';
+    },
+
+    /**
+     * PROCEDURAL RENDERING: Szkoła Podstawowa nr 340 (SP340) na Ursynowie - SCRUM-237
+     * Comprehensive educational campus with main academic building, fencing hall, sports field, and glowing neon signboard.
+     */
+    renderSP340: function (ctx, obs) {
+      var cx = obs.x + obs.w / 2;
+      var cy = obs.y + obs.h / 2;
+      var now = Date.now();
+
+      ctx.save();
+
+      // 1. Drop shadow for entire campus
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(obs.x + 12, obs.y + 12, obs.w, obs.h);
+
+      // 2. Base Campus Grounds / Tartan & Lawn Pavement
+      ctx.fillStyle = '#1e2b22';
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+      ctx.strokeStyle = '#27ae60';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+      // 3. Outdoor Sports Pitch / Tartan Running Track (West wing: x: obs.x + 6, y: obs.y + 6, w: 72, h: obs.h - 12)
+      var pitchX = obs.x + 8;
+      var pitchY = obs.y + 8;
+      var pitchW = 70;
+      var pitchH = obs.h - 16;
+
+      // Tartan red track border
+      ctx.fillStyle = '#b33939';
+      ctx.fillRect(pitchX, pitchY, pitchW, pitchH);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(pitchX, pitchY, pitchW, pitchH);
+
+      // Green grass pitch inside track
+      ctx.fillStyle = '#218c74';
+      ctx.fillRect(pitchX + 6, pitchY + 6, pitchW - 12, pitchH - 12);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(pitchX + 6, pitchY + 6, pitchW - 12, pitchH - 12);
+
+      // Halfway line and center circle
+      ctx.beginPath();
+      ctx.moveTo(pitchX + 6, pitchY + pitchH / 2);
+      ctx.lineTo(pitchX + pitchW - 6, pitchY + pitchH / 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(pitchX + pitchW / 2, pitchY + pitchH / 2, 8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Goal boxes
+      ctx.strokeRect(pitchX + pitchW / 2 - 8, pitchY + 6, 16, 8);
+      ctx.strokeRect(pitchX + pitchW / 2 - 8, pitchY + pitchH - 14, 16, 8);
+
+      // Small label on pitch
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 7px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BOISKO ORLIK', pitchX + pitchW / 2, pitchY + 18);
+
+      // 4. Main Academic Building Wings (East Section: x: obs.x + 84 to obs.x + obs.w - 8)
+      var bldgX = obs.x + 84;
+      var bldgY = obs.y + 8;
+      var bldgW = obs.w - 92;
+      var bldgH = obs.h - 16;
+
+      // School building main block
+      ctx.fillStyle = '#2c3e50';
+      ctx.fillRect(bldgX, bldgY, bldgW, bldgH);
+      ctx.strokeStyle = '#f1c40f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bldgX, bldgY, bldgW, bldgH);
+
+      // Window grid on classroom wings (Northern academic wing)
+      var classW = bldgW - 8;
+      var classH = 34;
+      ctx.fillStyle = '#34495e';
+      ctx.fillRect(bldgX + 4, bldgY + 4, classW, classH);
+      ctx.strokeStyle = '#7f8c8d';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bldgX + 4, bldgY + 4, classW, classH);
+
+      // Glowing classroom windows
+      for (var wx = bldgX + 8; wx < bldgX + classW; wx += 14) {
+        ctx.fillStyle = '#f9ca24';
+        ctx.fillRect(wx, bldgY + 8, 8, 8);
+        ctx.fillRect(wx, bldgY + 20, 8, 8);
+      }
+
+      // 5. DEDICATED FENCING & GYMNASTICS HALL (Sala Szermiercza)
+      var gymX = bldgX + 6;
+      var gymY = bldgY + 44;
+      var gymW = bldgW - 12;
+      var gymH = bldgH - 52;
+
+      ctx.fillStyle = '#1e272e';
+      ctx.fillRect(gymX, gymY, gymW, gymH);
+      ctx.strokeStyle = '#3498db';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(gymX, gymY, gymW, gymH);
+
+      // Fencing Pistes inside Gym Hall
+      var pisteW = gymW - 12;
+      var pisteH = 12;
+      var piste1Y = gymY + 6;
+      var piste2Y = gymY + 22;
+
+      // Piste 1
+      ctx.fillStyle = '#2f3542';
+      ctx.fillRect(gymX + 6, piste1Y, pisteW, pisteH);
+      ctx.strokeStyle = '#2ed573';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gymX + 6, piste1Y, pisteW, pisteH);
+
+      // Center & warning lines on Piste 1
+      ctx.strokeStyle = '#e74c3c';
+      ctx.beginPath();
+      ctx.moveTo(gymX + 6 + pisteW / 2, piste1Y);
+      ctx.lineTo(gymX + 6 + pisteW / 2, piste1Y + pisteH);
+      ctx.stroke();
+
+      // Piste 2
+      ctx.fillStyle = '#2f3542';
+      ctx.fillRect(gymX + 6, piste2Y, pisteW, pisteH);
+      ctx.strokeStyle = '#2ed573';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gymX + 6, piste2Y, pisteW, pisteH);
+
+      ctx.strokeStyle = '#e74c3c';
+      ctx.beginPath();
+      ctx.moveTo(gymX + 6 + pisteW / 2, piste2Y);
+      ctx.lineTo(gymX + 6 + pisteW / 2, piste2Y + pisteH);
+      ctx.stroke();
+
+      // 6. Fencing Sword Emblem / Herb Klubu Szermierczego
+      var crestCx = gymX + gymW / 2;
+      var crestCy = gymY + gymH - 18;
+
+      ctx.fillStyle = '#c0392b';
+      ctx.beginPath();
+      ctx.arc(crestCx, crestCy, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f1c40f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🤺', crestCx, crestCy);
+
+      // Crossed épées behind crest
+      ctx.strokeStyle = '#dfe6e9';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(crestCx - 14, crestCy - 12);
+      ctx.lineTo(crestCx + 14, crestCy + 12);
+      ctx.moveTo(crestCx + 14, crestCy - 12);
+      ctx.lineTo(crestCx - 14, crestCy + 12);
+      ctx.stroke();
+
+      // 7. Polish School Signboard & Glowing Retro Neon Plaque: SP 340 WARSZAWA
+      var neonPulse = 0.85 + 0.15 * Math.sin(now / 220);
+      var signW = bldgW - 16;
+      var signH = 18;
+      var signX = bldgX + 8;
+      var signY = bldgY + classH - 12;
+
+      ctx.fillStyle = '#1e3799';
+      ctx.fillRect(signX, signY, signW, signH);
+      ctx.strokeStyle = '#fbc531';
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(signX, signY, signW, signH);
+
+      ctx.shadowColor = 'rgba(251, 197, 49, ' + neonPulse + ')';
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🏫 SP 340 IM. B. WODICZKI', signX + signW / 2, signY + signH / 2);
+      ctx.shadowBlur = 0;
+
+      // Subtitle plaque at bottom of building
+      ctx.fillStyle = '#f1c40f';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.fillText('SALA SZERMIERCZA • UL. LOKAJSKIEGO', bldgX + bldgW / 2, bldgY + bldgH - 6);
+
+      ctx.restore();
     },
 
     /**
@@ -1258,7 +1464,9 @@
           obs.y + obs.h >= camY &&
           obs.y <= camY + vpH
         ) {
-          if (obs.type === 'landmark_pkin') {
+          if (obs.type === 'landmark_sp340') {
+            this.renderSP340(ctx, obs);
+          } else if (obs.type === 'landmark_pkin') {
             this.renderPKiN(ctx, obs);
           } else if (obs.type === 'landmark_centralny') {
             this.renderDworzecCentralny(ctx, obs);

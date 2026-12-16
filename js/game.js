@@ -3,6 +3,7 @@
  * Main Game Loop, Input Controller, HUD Management, Multi-Vehicle Coordinator & Teleportation Guide
  * Athos (Senior Developer) - SCRUM-221 / SCRUM-226 / SCRUM-233
  * Aramis (Senior Developer) - SCRUM-227 / SCRUM-231 / SCRUM-233 (Multi-Vehicle Hijacking & Demo Teleportation HUD)
+ * Porthos (Senior Developer) - SCRUM-237 (SP340 Ursynów Quick-Teleport Integration)
  */
 
 (function () {
@@ -82,7 +83,7 @@
 
     /**
      * Wires up #retro-guide-bar teleport buttons:
-     * #btn-teleport-ursynow, #btn-teleport-pkin, #btn-teleport-centralny
+     * #btn-teleport-sp340, #btn-teleport-ursynow, #btn-teleport-pkin, #btn-teleport-centralny
      */
     setupTeleportGuide: function () {
       const bindTeleportBtn = (btnId, landmarkKey, fallbackX, fallbackY) => {
@@ -111,6 +112,7 @@
         }
       };
 
+      bindTeleportBtn('btn-teleport-sp340', 'sp340', 680, 1840);
       bindTeleportBtn('btn-teleport-ursynow', 'ursynow', 680, 1910);
       bindTeleportBtn('btn-teleport-pkin', 'pkin', 1540, 1120);
       bindTeleportBtn('btn-teleport-centralny', 'centralny', 1220, 1130);

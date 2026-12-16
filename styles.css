@@ -70,7 +70,7 @@ body {
   letter-spacing: 0.5px;
 }
 
-/* Visible Sprint 3.0 Version Badge */
+/* Visible Sprint 4.0 Version Badge */
 #version-badge,
 .version-badge {
   background: linear-gradient(135deg, #1e3a8a, #0284c7);
@@ -204,6 +204,11 @@ h1 {
 
 .guide-btn .btn-icon {
   font-size: 14px;
+}
+
+#btn-teleport-sp340:hover {
+  border-color: #f59e0b;
+  background: #78350f;
 }
 
 #btn-teleport-ursynow:hover {
