@@ -1,12 +1,13 @@
 /**
  * js/map.js - Warsaw Map Engine & Camera System
- * GTA Warszawa (D'Artagnan Ursynów)
+ * GTA Warszawa (D'Artagnan Ursynów) - Sprint 2.0 Retro Edition
  *
- * Implements: window.WarsawMap contract specified in DESIGN.md
+ * Implements: window.WarsawMap contract specified in DESIGN.md:
  * - init()
  * - draw(ctx, camera)
  * - checkCollision(x, y, radius)
  * - getDistrict(x, y)
+ * - getWaypoints(): Array of lane coordinates { x, y, dir, lane, roadName } for NPC traffic
  * - camera: { x, y, viewportWidth, viewportHeight, update(targetX, targetY) }
  */
 
@@ -24,8 +25,8 @@
 
     // District zones for identification
     districts: [
-      { id: 'centrum', name: 'Centrum (PKiN)', minX: 1000, maxX: 2200, minY: 700, maxY: 1500 },
-      { id: 'ursynow', name: 'Ursynów (Klub Szermierczy)', minX: 400, maxX: 1600, minY: 1550, maxY: 2350 },
+      { id: 'centrum', name: 'Centrum (PKiN & Dworzec Centralny)', minX: 1000, maxX: 2200, minY: 700, maxY: 1500 },
+      { id: 'ursynow', name: 'Ursynów - Alternatywy 4 & Klub Szermierczy', minX: 400, maxX: 1600, minY: 1550, maxY: 2350 },
       { id: 'mokotow', name: 'Mokotów', minX: 400, maxX: 1700, minY: 1100, maxY: 1550 },
       { id: 'zoliborz', name: 'Żoliborz', minX: 1100, maxX: 2200, minY: 100, maxY: 700 },
       { id: 'wola', name: 'Wola', minX: 200, maxX: 1000, minY: 500, maxY: 1200 },
@@ -44,6 +45,9 @@
 
     // Special landmarks with custom rendering
     landmarks: [],
+
+    // Traffic waypoints cache
+    waypoints: [],
 
     // Camera object conforming to DESIGN.md
     camera: {
@@ -113,26 +117,65 @@
         { x: 2280, y: 1440, w: 240, h: 110, name: 'Most Łazienkowski' }
       ];
 
-      // Static Obstacles: Buildings, Monuments, Parks, and Wisła river
+      // Static Obstacles: Procedural retro landmarks & buildings
       this.obstacles = [
-        // PKiN (Pałac Kultury i Nauki) footprint in Centrum
-        { x: 1350, y: 920, w: 160, h: 150, type: 'building', name: 'PKiN Base', color: '#dedede' },
-        { x: 1380, y: 950, w: 100, h: 90, type: 'building', name: 'PKiN Tower', color: '#c8c8c8' },
+        // --- PKiN COMPLEX (Pałac Kultury i Nauki - Socialist Realist tiers & spire) ---
+        {
+          id: 'pkin',
+          x: 1340,
+          y: 910,
+          w: 180,
+          h: 170,
+          type: 'landmark_pkin',
+          name: 'Pałac Kultury i Nauki (PKiN)',
+          color: '#dcdde1'
+        },
 
-        // Dworzec Centralny / Złote Tarasy
-        { x: 1200, y: 950, w: 120, h: 110, type: 'building', name: 'Złote Tarasy & Dworzec Centralny', color: '#4a6984' },
+        // --- DWORZEC CENTRALNY (Modernist curved butterfly wing roof & glass concourse) ---
+        {
+          id: 'dworzec_centralny',
+          x: 1180,
+          y: 940,
+          w: 140,
+          h: 130,
+          type: 'landmark_centralny',
+          name: 'Dworzec Centralny Warszawa',
+          color: '#2c3e50'
+        },
 
-        // Ursynów Fencing Arena & D'Artagnan Club
-        { x: 620, y: 1740, w: 140, h: 120, type: 'building', name: 'Szermierczy Klub D\'Artagnan Ursynów', color: '#2c3e50' },
+        // --- ALTERNATYWY 4 (Ursynów Wielka Płyta, numbered staircases & Anioł's lodge) ---
+        {
+          id: 'alternatywy_4',
+          x: 620,
+          y: 1980,
+          w: 160,
+          h: 110,
+          type: 'landmark_alternatywy',
+          name: 'Ursynów - Alternatywy 4 (Wielka Płyta)',
+          color: '#b2bec3'
+        },
+
+        // --- KLUB D'ARTAGNAN URSYNÓW (Fencing Club with crest & flags) ---
+        {
+          id: 'klub_dartagnan',
+          x: 620,
+          y: 1730,
+          w: 150,
+          h: 130,
+          type: 'landmark_dartagnan',
+          name: 'Szermierczy Klub D\'Artagnan Ursynów',
+          color: '#2d3436'
+        },
+
+        // Additional Ursynów / Stokłosy blocks
         { x: 860, y: 1740, w: 120, h: 110, type: 'building', name: 'Ursynowskie Centrum Sportu', color: '#34495e' },
-        { x: 620, y: 2000, w: 150, h: 100, type: 'building', name: 'Bloki Ursynów KEN', color: '#95a5a6' },
-        { x: 850, y: 2000, w: 160, h: 110, type: 'building', name: 'Spółdzielnia Stokłosy', color: '#7f8c8d' },
+        { x: 850, y: 1990, w: 160, h: 120, type: 'landmark_alternatywy', name: 'Spółdzielnia Stokłosy - Blok 2', color: '#95a5a6' },
 
         // Mokotów office buildings / Mordor
         { x: 650, y: 1250, w: 160, h: 140, type: 'building', name: 'Mordor Domaniewska', color: '#34495e' },
         { x: 870, y: 1250, w: 140, h: 130, type: 'building', name: 'Galeria Mokotów', color: '#2980b9' },
 
-        // Centrum skyscrapers around Świętokrzyska & Marszałkowska
+        // Centrum commercial & skyscrapers
         { x: 1680, y: 730, w: 130, h: 100, type: 'building', name: 'Biurowce Marszałkowska', color: '#34495e' },
         { x: 1680, y: 920, w: 150, h: 140, type: 'building', name: 'Domy Towarowe Wars Sawa Junior', color: '#7f8c8d' },
         { x: 1380, y: 730, w: 130, h: 90, type: 'building', name: 'Centrum Królewska', color: '#576574' },
@@ -141,16 +184,16 @@
         { x: 1250, y: 350, w: 160, h: 140, type: 'building', name: 'Wille Żoliborz Oficerski', color: '#8395a7' },
         { x: 1470, y: 350, w: 150, h: 130, type: 'building', name: 'Plac Wilsona Północ', color: '#718093' },
 
-        // Praga blocks
+        // Praga historical blocks & Koneser
         { x: 2600, y: 700, w: 160, h: 150, type: 'building', name: 'Kamienice Praga Targowa', color: '#84817a' },
-        { x: 2600, y: 950, w: 180, h: 120, type: 'building', name: 'Koneser Praga', color: '#b33939' },
-        { x: 2600, y: 1600, w: 170, h: 160, type: 'building', name: 'Saska Kępa Apartamenty', color: '#596275' },
+        { x: 2600, y: 950, w: 180, h: 120, type: 'building', name: 'Centrum Koneser Praga', color: '#b33939' },
+        { x: 2600, y: 1600, w: 170, h: 160, type: 'building', name: 'Saska Kępa Kamienice', color: '#596275' },
 
-        // PGE Narodowy (Stadium)
+        // PGE Narodowy (National Stadium)
         { x: 2550, y: 1250, w: 220, h: 160, type: 'building', name: 'PGE Narodowy', color: '#eb4d4b' }
       ];
 
-      // Landmarks definitions for visual highlights
+      // Landmarks definitions for visual HUD highlights & banners
       this.landmarks = [
         {
           name: 'Pałac Kultury i Nauki (PKiN)',
@@ -160,9 +203,23 @@
           icon: '🏛️'
         },
         {
+          name: 'Dworzec Centralny',
+          x: 1250,
+          y: 1005,
+          district: 'Centrum',
+          icon: '🚆'
+        },
+        {
+          name: 'Alternatywy 4 (Ursynów)',
+          x: 700,
+          y: 2035,
+          district: 'Ursynów',
+          icon: '🏢'
+        },
+        {
           name: 'Klub Szermierczy D\'Artagnan Ursynów',
-          x: 690,
-          y: 1800,
+          x: 695,
+          y: 1795,
           district: 'Ursynów',
           icon: '🤺'
         },
@@ -181,6 +238,93 @@
           icon: '🧜‍♀️'
         }
       ];
+
+      // Initialize traffic waypoints based on road network
+      this.initWaypoints();
+    },
+
+    /**
+     * Builds structured waypoints / road lanes for the traffic engine.
+     * Each waypoint has: { x, y, dir, lane, roadName, angle }
+     * Two-way roads provide opposing lanes (e.g., East/West or North/South).
+     */
+    initWaypoints: function () {
+      var wps = [];
+      var step = 100;
+
+      for (var r = 0; r < this.roads.length; r++) {
+        var road = this.roads[r];
+        if (road.w > road.h) {
+          // Horizontal road (East-West)
+          var laneOffset = road.h * 0.25;
+          // Lane 0: Eastbound (moves +X, angle = 0)
+          var yLaneEast = road.y + road.h * 0.75;
+          // Lane 1: Westbound (moves -X, angle = Math.PI)
+          var yLaneWest = road.y + laneOffset;
+
+          for (var x = road.x + 40; x <= road.x + road.w - 40; x += step) {
+            wps.push({
+              x: x,
+              y: yLaneEast,
+              dir: 'east',
+              lane: 0,
+              angle: 0,
+              roadName: road.name,
+              roadType: road.type
+            });
+            wps.push({
+              x: x,
+              y: yLaneWest,
+              dir: 'west',
+              lane: 1,
+              angle: Math.PI,
+              roadName: road.name,
+              roadType: road.type
+            });
+          }
+        } else {
+          // Vertical road (North-South)
+          var laneOffsetX = road.w * 0.25;
+          // Lane 0: Southbound (moves +Y, angle = Math.PI / 2)
+          var xLaneSouth = road.x + road.w * 0.75;
+          // Lane 1: Northbound (moves -Y, angle = -Math.PI / 2)
+          var xLaneNorth = road.x + laneOffsetX;
+
+          for (var y = road.y + 40; y <= road.y + road.h - 40; y += step) {
+            wps.push({
+              x: xLaneSouth,
+              y: y,
+              dir: 'south',
+              lane: 0,
+              angle: Math.PI / 2,
+              roadName: road.name,
+              roadType: road.type
+            });
+            wps.push({
+              x: xLaneNorth,
+              y: y,
+              dir: 'north',
+              lane: 1,
+              angle: -Math.PI / 2,
+              roadName: road.name,
+              roadType: road.type
+            });
+          }
+        }
+      }
+
+      this.waypoints = wps;
+    },
+
+    /**
+     * Returns waypoints / road lanes for autonomous traffic spawning and navigation.
+     * Conforms to DESIGN.md JS Interface Contract for window.WarsawMap.getWaypoints().
+     */
+    getWaypoints: function () {
+      if (!this.waypoints || this.waypoints.length === 0) {
+        this.initWaypoints();
+      }
+      return this.waypoints;
     },
 
     /**
@@ -234,7 +378,7 @@
      * Returns the human-readable district/area name for the given coordinates.
      */
     getDistrict: function (x, y) {
-      // Check specific landmarks first
+      // Check specific landmarks first (radius 180px)
       for (var l = 0; l < this.landmarks.length; l++) {
         var lm = this.landmarks[l];
         var dx = x - lm.x;
@@ -264,6 +408,384 @@
       }
 
       return 'Warszawa';
+    },
+
+    /**
+     * PROCEDURAL RENDERING: Pałac Kultury i Nauki (PKiN)
+     * Renders socialist realist tiered architecture, side colonnades,
+     * central clock tower with Millennium Clock, and central spire.
+     */
+    renderPKiN: function (ctx, obs) {
+      var cx = obs.x + obs.w / 2;
+      var cy = obs.y + obs.h / 2;
+
+      // 1. Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(obs.x + 12, obs.y + 12, obs.w, obs.h);
+
+      // 2. Base Tier (Stone sandstone texture & monumental steps)
+      ctx.fillStyle = '#e4dccb'; // Sandstone beige of PKiN facade
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+      ctx.strokeStyle = '#a49882';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+      // Step tiers / outer balustrades
+      ctx.strokeStyle = '#8d7d64';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(obs.x + 8, obs.y + 8, obs.w - 16, obs.h - 16);
+
+      // Corner pavillions (socrealist pylons)
+      var pylonSize = 26;
+      ctx.fillStyle = '#c5b8a5';
+      ctx.fillRect(obs.x, obs.y, pylonSize, pylonSize);
+      ctx.fillRect(obs.x + obs.w - pylonSize, obs.y, pylonSize, pylonSize);
+      ctx.fillRect(obs.x, obs.y + obs.h - pylonSize, pylonSize, pylonSize);
+      ctx.fillRect(obs.x + obs.w - pylonSize, obs.y + obs.h - pylonSize, pylonSize, pylonSize);
+
+      // Colonnade columns (columns along front and back terraces)
+      ctx.fillStyle = '#7a6a52';
+      for (var colX = obs.x + 36; colX < obs.x + obs.w - 36; colX += 18) {
+        ctx.fillRect(colX, obs.y + 12, 6, 8);
+        ctx.fillRect(colX, obs.y + obs.h - 20, 6, 8);
+      }
+
+      // 3. Middle Tier (Stepped setback tower)
+      var midW = obs.w * 0.65;
+      var midH = obs.h * 0.65;
+      var midX = cx - midW / 2;
+      var midY = cy - midH / 2;
+      ctx.fillStyle = '#d2c5b0';
+      ctx.fillRect(midX, midY, midW, midH);
+      ctx.strokeStyle = '#7c6d57';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(midX, midY, midW, midH);
+
+      // Cornice details on middle tier
+      ctx.fillStyle = '#b3a38b';
+      ctx.fillRect(midX + 6, midY + 6, midW - 12, midH - 12);
+
+      // 4. Upper Tower with Millennium Clock (Zegar Milenijny)
+      var topW = obs.w * 0.38;
+      var topH = obs.h * 0.38;
+      var topX = cx - topW / 2;
+      var topY = cy - topH / 2;
+      ctx.fillStyle = '#eee4d4';
+      ctx.fillRect(topX, topY, topW, topH);
+      ctx.strokeStyle = '#5a4d3b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(topX, topY, topW, topH);
+
+      // 4 Clocks on the 4 sides of the tower
+      var clockRadius = 10;
+      ctx.fillStyle = '#2c3e50';
+      // North clock
+      ctx.beginPath();
+      ctx.arc(cx, topY + 4, clockRadius * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      // South clock
+      ctx.beginPath();
+      ctx.arc(cx, topY + topH - 4, clockRadius * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Center clock dial
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, clockRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1e272e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Clock hands (pointing at 12:00)
+      ctx.strokeStyle = '#e74c3c';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - 7);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + 4, cy);
+      ctx.stroke();
+
+      // 5. Grand Central Spire (Iglica PKiN)
+      ctx.fillStyle = '#f1c40f'; // Golden spire tip
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#d35400';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Spire shadow casting
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + 28, cy + 28);
+      ctx.stroke();
+
+      // Label banner
+      ctx.fillStyle = '#2c3e50';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PAŁAC KULTURY I NAUKI', cx, obs.y + obs.h - 10);
+    },
+
+    /**
+     * PROCEDURAL RENDERING: Dworzec Centralny Warszawa
+     * Modernist curved butterfly roof (wiatowy), glass concourse,
+     * underground platforms and neon sign.
+     */
+    renderDworzecCentralny: function (ctx, obs) {
+      var cx = obs.x + obs.w / 2;
+      var cy = obs.y + obs.h / 2;
+
+      // 1. Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(obs.x + 10, obs.y + 10, obs.w, obs.h);
+
+      // 2. Concrete ground esplanade
+      ctx.fillStyle = '#34495e';
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+
+      // 3. Modernist Cantilevered Roof (curved prestressed concrete)
+      // Distinctive wing shape tapering inward and flaring out
+      ctx.fillStyle = '#7f8c8d';
+      ctx.beginPath();
+      ctx.moveTo(obs.x + 8, obs.y + 15);
+      ctx.quadraticCurveTo(cx, obs.y - 4, obs.x + obs.w - 8, obs.y + 15);
+      ctx.lineTo(obs.x + obs.w - 8, obs.y + obs.h - 15);
+      ctx.quadraticCurveTo(cx, obs.y + obs.h + 4, obs.x + 8, obs.y + obs.h - 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#bdc3c7';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Roof ribs (prestressed beam lines)
+      ctx.strokeStyle = '#2c3e50';
+      ctx.lineWidth = 1.5;
+      for (var rx = obs.x + 22; rx < obs.x + obs.w - 20; rx += 14) {
+        ctx.beginPath();
+        ctx.moveTo(rx, obs.y + 12);
+        ctx.lineTo(rx, obs.y + obs.h - 12);
+        ctx.stroke();
+      }
+
+      // 4. Large Illuminated Glass Concourse (Hala Główna)
+      var hallW = obs.w * 0.68;
+      var hallH = obs.h * 0.45;
+      var hallX = cx - hallW / 2;
+      var hallY = cy - hallH / 2;
+
+      // Glass bluish-green sheen
+      ctx.fillStyle = 'rgba(52, 152, 219, 0.65)';
+      ctx.fillRect(hallX, hallY, hallW, hallH);
+      ctx.strokeStyle = '#ecf0f1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hallX, hallY, hallW, hallH);
+
+      // Grid of glass skylight panes
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.lineWidth = 1;
+      for (var gx = hallX + 12; gx < hallX + hallW; gx += 14) {
+        ctx.beginPath();
+        ctx.moveTo(gx, hallY);
+        ctx.lineTo(gx, hallY + hallH);
+        ctx.stroke();
+      }
+
+      // 5. Underground Railway Tracks representation on the edge
+      ctx.fillStyle = '#1e272e';
+      ctx.fillRect(obs.x + 12, obs.y + obs.h - 10, obs.w - 24, 6);
+      ctx.fillStyle = '#f1c40f';
+      ctx.fillRect(obs.x + 16, obs.y + obs.h - 8, obs.w - 32, 2);
+
+      // 6. Neon sign: DWORZEC CENTRALNY
+      ctx.fillStyle = '#e74c3c';
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🚆 WARSZAWA CENTRALNA', cx, cy);
+    },
+
+    /**
+     * PROCEDURAL RENDERING: Alternatywy 4 (Wielka Płyta na Ursynowie)
+     * Authentic prefabricated concrete slab block of flats (wielka płyta):
+     * panel seams, balcony loggias, staircases (Klatka I, II, III),
+     * and Anioł's janitor lodge (Stróżówka gospodarza domu).
+     */
+    renderAlternatywy4: function (ctx, obs) {
+      var cx = obs.x + obs.w / 2;
+      var cy = obs.y + obs.h / 2;
+
+      // 1. Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(obs.x + 8, obs.y + 8, obs.w, obs.h);
+
+      // 2. Concrete prefab slab roof (grey-beige weathered concrete)
+      ctx.fillStyle = '#a4b0be';
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+
+      // Roof tar gravel perimeter
+      ctx.strokeStyle = '#57606f';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+      // 3. Concrete Prefab Seams (Wielka Płyta grid lines)
+      ctx.strokeStyle = '#747d8c';
+      ctx.lineWidth = 1.2;
+      var panelW = 20;
+      var panelH = 18;
+      for (var px = obs.x + panelW; px < obs.x + obs.w; px += panelW) {
+        ctx.beginPath();
+        ctx.moveTo(px, obs.y);
+        ctx.lineTo(px, obs.y + obs.h);
+        ctx.stroke();
+      }
+      for (var py = obs.y + panelH; py < obs.y + obs.h; py += panelH) {
+        ctx.beginPath();
+        ctx.moveTo(obs.x, py);
+        ctx.lineTo(obs.x + obs.w, py);
+        ctx.stroke();
+      }
+
+      // 4. Balcony Loggias (Rzędy balkonów z balustradami)
+      ctx.fillStyle = '#2ed573'; // Retro Polish green painted balcony panels
+      var balconyW = 14;
+      var balconyH = 10;
+      for (var bx = obs.x + 8; bx < obs.x + obs.w - 18; bx += 24) {
+        // Front row balconies
+        ctx.fillRect(bx, obs.y + 4, balconyW, balconyH);
+        ctx.strokeStyle = '#2f3542';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, obs.y + 4, balconyW, balconyH);
+
+        // Rear row balconies
+        ctx.fillRect(bx, obs.y + obs.h - 14, balconyW, balconyH);
+        ctx.strokeRect(bx, obs.y + obs.h - 14, balconyW, balconyH);
+      }
+
+      // 5. Staircase Shafts (Klatki schodowe 1, 2, 3)
+      var staircases = [
+        { x: obs.x + obs.w * 0.22, name: 'I' },
+        { x: obs.x + obs.w * 0.50, name: 'II' },
+        { x: obs.x + obs.w * 0.78, name: 'III' }
+      ];
+
+      for (var s = 0; s < staircases.length; s++) {
+        var sc = staircases[s];
+        // Vertical glass brick shaft
+        ctx.fillStyle = '#70a1ff';
+        ctx.fillRect(sc.x - 7, obs.y + 18, 14, obs.h - 36);
+        ctx.strokeStyle = '#2f3542';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(sc.x - 7, obs.y + 18, 14, obs.h - 36);
+
+        // Canopied entrance door at bottom
+        ctx.fillStyle = '#e17055';
+        ctx.fillRect(sc.x - 6, obs.y + obs.h - 8, 12, 8);
+      }
+
+      // 6. Janitor Stanisław Anioł's Lodge (Stróżówka Gospodarza)
+      var lodgeX = obs.x + 8;
+      var lodgeY = obs.y + obs.h - 22;
+      ctx.fillStyle = '#ff4757';
+      ctx.fillRect(lodgeX, lodgeY, 22, 18);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(lodgeX, lodgeY, 22, 18);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ANIOŁ', lodgeX + 11, lodgeY + 9);
+
+      // 7. Iconic Street Address Plaque: ALTERNATYWY 4
+      var plaqueW = 100;
+      var plaqueH = 22;
+      ctx.fillStyle = '#1e3799'; // Warsaw classic blue street sign
+      ctx.fillRect(cx - plaqueW / 2, cy - plaqueH / 2, plaqueW, plaqueH);
+      ctx.strokeStyle = '#f8c291';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - plaqueW / 2, cy - plaqueH / 2, plaqueW, plaqueH);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ALTERNATYWY 4', cx, cy);
+    },
+
+    /**
+     * PROCEDURAL RENDERING: Klub Szermierczy D'Artagnan Ursynów
+     * Fencing tournament club with crest, crossed épées, Polish banner,
+     * and fencing pistes on roof/courtyard.
+     */
+    renderKlubDartagnan: function (ctx, obs) {
+      var cx = obs.x + obs.w / 2;
+      var cy = obs.y + obs.h / 2;
+
+      // 1. Drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+      ctx.fillRect(obs.x + 8, obs.y + 8, obs.w, obs.h);
+
+      // 2. Club arena floor
+      ctx.fillStyle = '#2c3e50';
+      ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+      ctx.strokeStyle = '#f1c40f'; // Gold border
+      ctx.lineWidth = 3;
+      ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+      // 3. Fencing Pistes (Plansze szermiercze - metallic mesh strips)
+      var pisteW = obs.w - 36;
+      var pisteH = 18;
+
+      ctx.fillStyle = '#34495e';
+      ctx.fillRect(obs.x + 18, cy - 28, pisteW, pisteH);
+      ctx.strokeStyle = '#bdc3c7';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(obs.x + 18, cy - 28, pisteW, pisteH);
+
+      ctx.fillRect(obs.x + 18, cy + 10, pisteW, pisteH);
+      ctx.strokeRect(obs.x + 18, cy + 10, pisteW, pisteH);
+
+      // Center and en-garde lines
+      ctx.strokeStyle = '#e74c3c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 28);
+      ctx.lineTo(cx, cy - 10);
+      ctx.moveTo(cx, cy + 10);
+      ctx.lineTo(cx, cy + 28);
+      ctx.stroke();
+
+      // 4. Central D'Artagnan Crest & Crossed Épées Emblem
+      ctx.fillStyle = '#c0392b';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 1, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f1c40f';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚔️', cx, cy - 1);
+
+      // 5. Club Banner / Tournament Signboard
+      ctx.fillStyle = '#f1c40f';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KLUB SZERMIERCZY D\'ARTAGNAN', cx, obs.y + 14);
+
+      ctx.fillStyle = '#ecf0f1';
+      ctx.font = '9px sans-serif';
+      ctx.fillText('URSYNÓW - MISTRZOWIE FLORETU I SZPADY', cx, obs.y + obs.h - 12);
     },
 
     /**
@@ -358,7 +880,7 @@
         ctx.fillRect(br.x, br.y, br.w, br.h);
 
         // Bridge railings
-        ctx.fillStyle = '#d63031'; // Red Polish bridge beams (e.g. Most Świętokrzyski / Poniatowski)
+        ctx.fillStyle = '#d63031'; // Red Polish bridge beams (e.g. Most Poniatowski)
         ctx.fillRect(br.x, br.y - 4, br.w, 6);
         ctx.fillRect(br.x, br.y + br.h - 2, br.w, 6);
 
@@ -374,7 +896,7 @@
         ctx.restore();
       }
 
-      // 5. BUILDINGS & ARCHITECTURE
+      // 5. BUILDINGS & ARCHITECTURE (Procedural retro landmarks & city blocks)
       for (var o = 0; o < this.obstacles.length; o++) {
         var obs = this.obstacles[o];
         if (
@@ -383,87 +905,49 @@
           obs.y + obs.h >= camY &&
           obs.y <= camY + vpH
         ) {
-          // Drop shadow for top-down 3D depth
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
-          ctx.fillRect(obs.x + 8, obs.y + 8, obs.w, obs.h);
+          if (obs.type === 'landmark_pkin') {
+            this.renderPKiN(ctx, obs);
+          } else if (obs.type === 'landmark_centralny') {
+            this.renderDworzecCentralny(ctx, obs);
+          } else if (obs.type === 'landmark_alternatywy') {
+            this.renderAlternatywy4(ctx, obs);
+          } else if (obs.type === 'landmark_dartagnan') {
+            this.renderKlubDartagnan(ctx, obs);
+          } else {
+            // Standard city blocks & PGE Narodowy
+            // Drop shadow for top-down 3D depth
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.fillRect(obs.x + 8, obs.y + 8, obs.w, obs.h);
 
-          // Building roof
-          ctx.fillStyle = obs.color || '#485460';
-          ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+            // Building roof
+            ctx.fillStyle = obs.color || '#485460';
+            ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
 
-          // Architectural roof trim
-          ctx.strokeStyle = '#d2dae2';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
-
-          // Roof helipad / AC units detailing
-          ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
-          ctx.fillRect(obs.x + 10, obs.y + 10, obs.w - 20, obs.h - 20);
-
-          // Specific styling for D'Artagnan Ursynów Club
-          if (obs.name.indexOf('D\'Artagnan') !== -1) {
-            // Ursynów yellow & red / fencing swords emblem
-            ctx.fillStyle = '#e74c3c';
-            ctx.fillRect(obs.x + obs.w / 2 - 25, obs.y + obs.h / 2 - 25, 50, 50);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 20px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('⚔️', obs.x + obs.w / 2, obs.y + obs.h / 2);
-
-            ctx.font = 'bold 11px sans-serif';
-            ctx.fillStyle = '#f1c40f';
-            ctx.fillText('D\'Artagnan Club', obs.x + obs.w / 2, obs.y + 16);
-          }
-
-          // Specific styling for PKiN (Pałac Kultury i Nauki)
-          if (obs.name === 'PKiN Base') {
-            // Grand steps
-            ctx.strokeStyle = '#f39c12';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 8);
-
-            ctx.fillStyle = '#2c3e50';
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('PAŁAC KULTURY I NAUKI', obs.x + obs.w / 2, obs.y + obs.h - 18);
-          }
-
-          if (obs.name === 'PKiN Tower') {
-            // Central Spire & Clock (Zegar Milenijny)
-            ctx.fillStyle = '#ecf0f1';
-            ctx.beginPath();
-            ctx.arc(obs.x + obs.w / 2, obs.y + obs.h / 2, 22, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#2c3e50';
+            // Architectural roof trim
+            ctx.strokeStyle = '#d2dae2';
             ctx.lineWidth = 2;
-            ctx.stroke();
+            ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
 
-            // Clock hands
-            ctx.fillStyle = '#2c3e50';
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('🕛 PKiN', obs.x + obs.w / 2, obs.y + obs.h / 2);
-          }
+            // Roof helipad / AC units detailing
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+            ctx.fillRect(obs.x + 10, obs.y + 10, obs.w - 20, obs.h - 20);
 
-          // PGE Narodowy arena styling
-          if (obs.name === 'PGE Narodowy') {
-            ctx.fillStyle = '#ffffff';
-            ctx.beginPath();
-            ctx.arc(obs.x + obs.w / 2, obs.y + obs.h / 2, 60, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#c0392b';
-            ctx.lineWidth = 6;
-            ctx.stroke();
+            // PGE Narodowy arena styling
+            if (obs.name === 'PGE Narodowy') {
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(obs.x + obs.w / 2, obs.y + obs.h / 2, 60, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#c0392b';
+              ctx.lineWidth = 6;
+              ctx.stroke();
 
-            ctx.fillStyle = '#c0392b';
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('🏟️ PGE NARODOWY', obs.x + obs.w / 2, obs.y + obs.h / 2);
+              ctx.fillStyle = '#c0392b';
+              ctx.font = 'bold 12px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('🏟️ PGE NARODOWY', obs.x + obs.w / 2, obs.y + obs.h / 2);
+            }
           }
         }
       }
@@ -478,12 +962,15 @@
           mark.y <= camY + vpH + 100
         ) {
           ctx.save();
-          // Landmark pin / icon
-          ctx.fillStyle = 'rgba(20, 20, 20, 0.85)';
+          // Landmark pin / banner
+          var bannerW = 160;
+          ctx.fillStyle = 'rgba(20, 20, 20, 0.88)';
           ctx.beginPath();
-          ctx.roundRect
-            ? ctx.roundRect(mark.x - 70, mark.y - 70, 140, 32, 6)
-            : ctx.rect(mark.x - 70, mark.y - 70, 140, 32);
+          if (ctx.roundRect) {
+            ctx.roundRect(mark.x - bannerW / 2, mark.y - 70, bannerW, 32, 6);
+          } else {
+            ctx.rect(mark.x - bannerW / 2, mark.y - 70, bannerW, 32);
+          }
           ctx.fill();
 
           ctx.strokeStyle = '#f1c40f';
@@ -491,10 +978,10 @@
           ctx.stroke();
 
           ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 12px sans-serif';
+          ctx.font = 'bold 11px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(mark.icon + ' ' + mark.district, mark.x, mark.y - 54);
+          ctx.fillText(mark.icon + ' ' + mark.name, mark.x, mark.y - 54);
           ctx.restore();
         }
       }
