@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GTA Warszawa - D'Artagnan na Ursynowie</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="game-container">
+    <header id="game-header">
+      <div class="header-brand">
+        <span class="badge">PL</span>
+        <h1>GTA: WARSZAWA</h1>
+        <span class="subtitle">D'Artagnan Ursynów Edition</span>
+      </div>
+      <div class="stats-pills">
+        <div class="pill district-pill">
+          <span class="pill-label">DZIELNICA</span>
+          <span id="district-label" class="pill-value">Ursynów</span>
+        </div>
+        <div class="pill speed-pill">
+          <span class="pill-label">PRĘDKOŚĆ</span>
+          <span id="speedometer" class="pill-value">0 km/h</span>
+        </div>
+        <div class="pill points-pill">
+          <span class="pill-label">PUNKTY SZERMIERCZE</span>
+          <span id="score-counter" class="pill-value">0 pkt</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="viewport-wrapper">
+      <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+      <div id="hud">
+        <div class="hud-left">
+          <div class="status-card">
+            <span class="status-icon">🤺</span>
+            <div class="status-texts">
+              <span class="status-title">STATUS POSTACI</span>
+              <span id="status-mode" class="status-value">Pieszo: Szermierz D'Artagnan</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="controls-guide" class="controls-card">
+            <span class="key-badge">W / ↑</span>
+            <span class="key-badge">S / ↓</span>
+            <span class="key-badge">A / ←</span>
+            <span class="key-badge">D / →</span>
+            <span class="guide-text">Ruch/Jazda</span>
+            <span class="divider">|</span>
+            <span class="key-badge space-badge">SPACJA</span>
+            <span class="guide-text">Wsiądź / Wysiądź z auta</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="mission-card">
+            <span class="mission-tag">MISJA</span>
+            <span id="mission-text">Eksploruj stolicę od KEN po PKiN</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <footer id="game-footer">
+      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów</span>
+    </footer>
+  </div>
+
+  <!-- Scripts in order per DESIGN.md contract -->
+  <script src="js/map.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
