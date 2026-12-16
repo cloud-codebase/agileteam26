@@ -1,6 +1,11 @@
 /**
+<<<<<<< HEAD
  * js/map.js - Warsaw Map Engine, Camera System, Retro Architecture & Wayfinding System
  * GTA Warszawa (D'Artagnan Ursynów) - Sprint 3.0 Retro Edition
+=======
+ * js/map.js - Warsaw Map Engine, Retro Architecture & Wayfinding System
+ * GTA Warszawa (D'Artagnan Ursynów) - Sprint 2.0 / Sprint 3.0 Retro Edition
+>>>>>>> 0ca8b41 (feat(SCRUM-231,SCRUM-233): implement multi-vehicle hijacking presets, retro tour guide, and cache-busted demo assets)
  *
  * Implements: window.WarsawMap contract specified in DESIGN.md:
  * - init()
@@ -8,7 +13,11 @@
  * - checkCollision(x, y, radius)
  * - getDistrict(x, y)
  * - getWaypoints(): Array of lane coordinates { x, y, dir, lane, roadName, angle, roadType } for NPC traffic
+<<<<<<< HEAD
  * - teleportTo(landmarkKey, entity): Instant camera & player navigation to landmarks ('ursynow', 'pkin', 'centralny')
+=======
+ * - teleportTo(landmarkKey, entity): Quick teleportation hook for interactive Warsaw tour guide
+>>>>>>> 0ca8b41 (feat(SCRUM-231,SCRUM-233): implement multi-vehicle hijacking presets, retro tour guide, and cache-busted demo assets)
  * - camera: { x, y, viewportWidth, viewportHeight, update(targetX, targetY) }
  *
  * Enhanced in SCRUM-229 & SCRUM-234:
@@ -216,7 +225,9 @@
           teleportX: 1550,
           teleportY: 1150,
           district: 'Centrum',
-          icon: '🏛️'
+          icon: '🏛️',
+          teleportX: 1540,
+          teleportY: 1120
         },
         {
           key: 'centralny',
@@ -226,7 +237,9 @@
           teleportX: 1250,
           teleportY: 1140,
           district: 'Centrum',
-          icon: '🚆'
+          icon: '🚆',
+          teleportX: 1220,
+          teleportY: 1130
         },
         {
           key: 'ursynow',
@@ -236,7 +249,9 @@
           teleportX: 680,
           teleportY: 1920,
           district: 'Ursynów',
-          icon: '🏢'
+          icon: '🏢',
+          teleportX: 680,
+          teleportY: 1910
         },
         {
           key: 'dartagnan',
@@ -246,7 +261,9 @@
           teleportX: 680,
           teleportY: 1880,
           district: 'Ursynów',
-          icon: '🤺'
+          icon: '🤺',
+          teleportX: 710,
+          teleportY: 1880
         },
         {
           key: 'narodowy',
@@ -256,17 +273,25 @@
           teleportX: 2500,
           teleportY: 1420,
           district: 'Praga',
-          icon: '🏟️'
+          icon: '🏟️',
+          teleportX: 2500,
+          teleportY: 1460
         },
         {
+<<<<<<< HEAD
           key: 'wisla',
+=======
+          key: 'syrenka',
+>>>>>>> 0ca8b41 (feat(SCRUM-231,SCRUM-233): implement multi-vehicle hijacking presets, retro tour guide, and cache-busted demo assets)
           name: 'Syrenka Warszawska / Bulwary',
           x: 2250,
           y: 800,
           teleportX: 2240,
           teleportY: 820,
           district: 'Wisłostrada',
-          icon: '🧜‍♀️'
+          icon: '🧜‍♀️',
+          teleportX: 2210,
+          teleportY: 820
         }
       ];
 
@@ -333,6 +358,54 @@
 
       // Initialize traffic waypoints based on road network
       this.initWaypoints();
+    },
+
+    /**
+     * Teleports the active player or vehicle directly to a key Warsaw landmark.
+     * Conforms to DESIGN.md contract for quick tour guide buttons:
+     * - 'ursynow' -> Ursynów - Alternatywy 4
+     * - 'pkin' -> Śródmieście - Pałac Kultury i Nauki
+     * - 'centralny' -> Dworzec Centralny
+     */
+    teleportTo: function (landmarkKey, targetEntity) {
+      var targetCoords = null;
+      if (landmarkKey === 'ursynow') {
+        targetCoords = { x: 680, y: 1910 };
+      } else if (landmarkKey === 'pkin') {
+        targetCoords = { x: 1540, y: 1120 };
+      } else if (landmarkKey === 'centralny') {
+        targetCoords = { x: 1220, y: 1130 };
+      } else {
+        for (var i = 0; i < this.landmarks.length; i++) {
+          if (this.landmarks[i].key === landmarkKey) {
+            targetCoords = { x: this.landmarks[i].teleportX, y: this.landmarks[i].teleportY };
+            break;
+          }
+        }
+      }
+
+      if (!targetCoords) return false;
+
+      var entity = targetEntity;
+      if (!entity && window.GameEntities) {
+        entity = (window.GameEntities.player && window.GameEntities.player.inCar)
+          ? (window.GameEntities.currentVehicle || window.GameEntities.car)
+          : window.GameEntities.player;
+      }
+
+      if (entity) {
+        entity.x = targetCoords.x;
+        entity.y = targetCoords.y;
+        entity.speed = 0;
+        if (this.camera) {
+          this.camera.x = targetCoords.x - this.camera.viewportWidth / 2;
+          this.camera.y = targetCoords.y - this.camera.viewportHeight / 2;
+        }
+        console.log('Teleported to ' + landmarkKey + ' at (' + targetCoords.x + ', ' + targetCoords.y + ')');
+        return true;
+      }
+
+      return false;
     },
 
     /**

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GTA Warszawa - D'Artagnan na Ursynowie</title>
+  <title>GTA Warszawa - D'Artagnan na Ursynowie (Retro Edition)</title>
   <link rel="stylesheet" href="styles.css?v=3.0.0">
 </head>
 <body>
@@ -12,8 +12,8 @@
       <div class="header-brand">
         <span class="badge">PL</span>
         <h1>GTA: WARSZAWA</h1>
+        <span id="version-badge" class="version-badge">v3.0 - RETRO WARSZAWA</span>
         <span class="subtitle">D'Artagnan Ursynów Edition</span>
-        <span id="version-badge" class="version-badge">GTA Warszawa Retro v3.0</span>
       </div>
       <div class="stats-pills">
         <div class="pill district-pill">
@@ -32,7 +32,7 @@
     </header>
 
     <!-- Interactive Retro Warsaw Guide / District Teleport Navigation Bar -->
-    <nav id="retro-guide-bar" aria-label="Przewodnik po retro Warszawie">
+    <nav id="retro-guide-bar" class="retro-guide-bar" aria-label="Przewodnik po retro Warszawie">
       <span class="guide-title">🏛️ PRZEWODNIK & TELEPORTER:</span>
       <div class="guide-buttons">
         <button id="btn-teleport-ursynow" class="guide-btn" type="button" title="Skocz na Ursynów pod blok Alternatywy 4">
@@ -113,11 +113,11 @@
     </main>
 
     <footer id="game-footer">
-      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów (Sprint 3.0)</span>
+      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów (Sprint 3.0 Retro Edition)</span>
     </footer>
   </div>
 
-  <!-- Scripts in order per DESIGN.md contract with cache-busting -->
+  <!-- Scripts in order per DESIGN.md contract with cache-busting query strings -->
   <script src="js/map.js?v=3.0.0"></script>
   <script src="js/traffic.js?v=3.0.0"></script>
   <script src="js/entities.js?v=3.0.0"></script>

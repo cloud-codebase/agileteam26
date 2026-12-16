@@ -1,6 +1,6 @@
 /**
  * js/entities.js - Fencing Swordsman D'Artagnan & Multi-Vehicle Hijacking System
- * GTA Warszawa (D'Artagnan Ursynów) - Sprint 2.0 (SCRUM-227)
+ * GTA Warszawa (D'Artagnan Ursynów) - Sprint 2.0 / Sprint 3.0 Retro Edition (SCRUM-231 & SCRUM-235)
  *
  * Implements: window.GameEntities contract specified in DESIGN.md:
  * - player: { x, y, angle, speed, inCar: boolean, fencingScore: number, draw(ctx, camera), update(keys, map) }
@@ -358,6 +358,9 @@
       friction: 0.94,
       driftFriction: 0.88,
       turnSpeed: 0.048,
+      handlingLabel: 'Sportowy (Zwinny)',
+      driveType: 'RWD / Sport',
+      vmaxKmH: '136 km/h',
       length: 52,
       width: 28,
       radius: 20,
@@ -686,11 +689,12 @@
       // --- ENTERING / HIJACKING VEHICLE ---
       var candidate = null;
       var candidateDist = 999;
+      var hijackProximity = 78; // Generous proximity radius for instant boarding responsiveness
 
       // 1. Check default Syrena Sport
       if (this.car && !this.car.isOccupied) {
         var distToSyrena = Math.hypot(player.x - this.car.x, player.y - this.car.y);
-        if (distToSyrena <= 68) {
+        if (distToSyrena <= hijackProximity) {
           candidate = this.car;
           candidateDist = distToSyrena;
         }
@@ -698,7 +702,7 @@
 
       // 2. Check stopped NPC traffic vehicles via TrafficEngine
       if (engine && typeof engine.getNearestStoppedVehicle === 'function') {
-        var nearestNPC = engine.getNearestStoppedVehicle(player.x, player.y, 68);
+        var nearestNPC = engine.getNearestStoppedVehicle(player.x, player.y, hijackProximity);
         if (nearestNPC) {
           var distToNPC = Math.hypot(player.x - nearestNPC.x, player.y - nearestNPC.y);
           if (distToNPC < candidateDist) {
@@ -708,14 +712,14 @@
         }
       }
 
-      // 3. Fallback: check all vehicles in TrafficEngine if stopped
+      // 3. Fallback: check all vehicles in TrafficEngine if stopped or slow
       if (!candidate && engine && Array.isArray(engine.vehicles)) {
         for (var i = 0; i < engine.vehicles.length; i++) {
           var v = engine.vehicles[i];
           if (v.isOccupied) continue;
-          if (v.speed < 0.9) {
+          if (v.speed < 1.2) {
             var d = Math.hypot(player.x - v.x, player.y - v.y);
-            if (d <= 68 && d < candidateDist) {
+            if (d <= hijackProximity && d < candidateDist) {
               candidate = v;
               candidateDist = d;
             }
@@ -769,18 +773,19 @@
       if (!player || player.inCar) return null;
 
       var engine = trafficEngine || window.TrafficEngine;
+      var queryRadius = 78;
 
       // Check Syrena Sport
       if (this.car && !this.car.isOccupied) {
         var distSyrena = Math.hypot(player.x - this.car.x, player.y - this.car.y);
-        if (distSyrena <= 68) {
+        if (distSyrena <= queryRadius) {
           return this.car;
         }
       }
 
       // Check traffic vehicles
       if (engine && typeof engine.getNearestStoppedVehicle === 'function') {
-        var nearestNPC = engine.getNearestStoppedVehicle(player.x, player.y, 68);
+        var nearestNPC = engine.getNearestStoppedVehicle(player.x, player.y, queryRadius);
         if (nearestNPC) {
           return nearestNPC;
         }

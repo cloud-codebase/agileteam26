@@ -1,8 +1,8 @@
 /**
  * GTA Warszawa - D'Artagnan Ursynów Edition
- * Main Game Loop, Input Controller, HUD Management & Multi-Vehicle Coordinator
+ * Main Game Loop, Input Controller, HUD Management, Multi-Vehicle Coordinator & Teleportation Guide
  * Athos (Senior Developer) - SCRUM-221 / SCRUM-226 / SCRUM-233
- * Aramis (Senior Developer) - SCRUM-227 (Multi-Vehicle Hijacking & HUD)
+ * Aramis (Senior Developer) - SCRUM-227 / SCRUM-231 / SCRUM-233 (Multi-Vehicle Hijacking & Demo Teleportation HUD)
  */
 
 (function () {
@@ -77,7 +77,7 @@
 
       this.isRunning = true;
       requestAnimationFrame(this.loop.bind(this));
-      console.log('GTA Warszawa initialized successfully with Multi-Vehicle Hijacking and Retro Guide');
+      console.log('GTA Warszawa initialized successfully with Multi-Vehicle Hijacking and Retro Warsaw Guide');
     },
 
     /**
@@ -85,53 +85,35 @@
      * #btn-teleport-ursynow, #btn-teleport-pkin, #btn-teleport-centralny
      */
     setupTeleportGuide: function () {
-      const btnUrsynow = document.getElementById('btn-teleport-ursynow');
-      const btnPkin = document.getElementById('btn-teleport-pkin');
-      const btnCentralny = document.getElementById('btn-teleport-centralny');
-
-      if (btnUrsynow) {
-        btnUrsynow.addEventListener('click', () => {
-          this.teleportToLandmark('ursynow', 600, 1900);
-        });
-      }
-
-      if (btnPkin) {
-        btnPkin.addEventListener('click', () => {
-          this.teleportToLandmark('pkin', 1430, 1120);
-        });
-      }
-
-      if (btnCentralny) {
-        btnCentralny.addEventListener('click', () => {
-          this.teleportToLandmark('centralny', 1250, 1120);
-        });
-      }
-    },
-
-    teleportToLandmark: function (landmarkKey, targetX, targetY) {
-      const activeEntity = this.getActiveTarget();
-      if (!activeEntity) return;
-
-      // Delegate to WarsawMap.teleportTo if implemented by SCRUM-234
-      if (window.WarsawMap && typeof window.WarsawMap.teleportTo === 'function') {
-        window.WarsawMap.teleportTo(landmarkKey, activeEntity);
-      } else {
-        // Safe direct coordinate update
-        activeEntity.x = targetX;
-        activeEntity.y = targetY;
-        activeEntity.speed = 0;
-
-        // If player is in car, also update player coordinates
-        if (window.GameEntities && window.GameEntities.player && window.GameEntities.player.inCar) {
-          window.GameEntities.player.x = targetX;
-          window.GameEntities.player.y = targetY;
+      const bindTeleportBtn = (btnId, landmarkKey, fallbackX, fallbackY) => {
+        const btn = document.getElementById(btnId);
+        if (btn) {
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const target = this.getActiveTarget();
+            if (window.WarsawMap && typeof window.WarsawMap.teleportTo === 'function') {
+              window.WarsawMap.teleportTo(landmarkKey, target);
+            } else if (target) {
+              target.x = fallbackX;
+              target.y = fallbackY;
+              target.speed = 0;
+              if (window.GameEntities && window.GameEntities.player && window.GameEntities.player.inCar) {
+                window.GameEntities.player.x = fallbackX;
+                window.GameEntities.player.y = fallbackY;
+              }
+              if (window.WarsawMap && window.WarsawMap.camera && typeof window.WarsawMap.camera.update === 'function') {
+                window.WarsawMap.camera.update(fallbackX, fallbackY);
+              }
+            }
+            btn.classList.add('active');
+            setTimeout(() => btn.classList.remove('active'), 300);
+          });
         }
-      }
+      };
 
-      // Immediately center camera on target
-      if (window.WarsawMap && window.WarsawMap.camera && typeof window.WarsawMap.camera.update === 'function') {
-        window.WarsawMap.camera.update(targetX, targetY);
-      }
+      bindTeleportBtn('btn-teleport-ursynow', 'ursynow', 680, 1910);
+      bindTeleportBtn('btn-teleport-pkin', 'pkin', 1540, 1120);
+      bindTeleportBtn('btn-teleport-centralny', 'centralny', 1220, 1130);
     },
 
     setupEventListeners: function () {
@@ -273,7 +255,7 @@
         }
       }
 
-      // 2. Traffic Engine Update (SCRUM-226)
+      // 2. Traffic Engine Update (SCRUM-226 & SCRUM-235)
       if (window.TrafficEngine && typeof window.TrafficEngine.update === 'function') {
         const playerCar = (window.GameEntities && (window.GameEntities.currentVehicle || window.GameEntities.car))
           ? (window.GameEntities.currentVehicle || window.GameEntities.car)
@@ -319,7 +301,7 @@
         this.drawFallbackMap(ctx, camera);
       }
 
-      // 2. Draw Traffic Engine NPC Vehicles (SCRUM-226)
+      // 2. Draw Traffic Engine NPC Vehicles (SCRUM-226 & SCRUM-235)
       if (window.TrafficEngine && typeof window.TrafficEngine.draw === 'function') {
         window.TrafficEngine.draw(ctx, camera);
       }
@@ -502,15 +484,18 @@
           const nearbyVeh = window.GameEntities.getNearbyDrivableVehicle(window.TrafficEngine);
           if (nearbyVeh) {
             hijackPromptEl.classList.remove('hidden');
+            hijackPromptEl.classList.add('active');
             if (hijackPromptTextEl) {
               const carName = nearbyVeh.shortName || nearbyVeh.modelName || 'Pojazd';
               hijackPromptTextEl.textContent = `Wsiądź do: ${carName}`;
             }
           } else {
             hijackPromptEl.classList.add('hidden');
+            hijackPromptEl.classList.remove('active');
           }
         } else {
           hijackPromptEl.classList.add('hidden');
+          hijackPromptEl.classList.remove('active');
         }
       }
 
