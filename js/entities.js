@@ -1,20 +1,127 @@
 /**
- * js/entities.js - Fencing Swordsman D'Artagnan & Car Entities
- * GTA Warszawa (D'Artagnan Ursynów)
+ * js/entities.js - Fencing Swordsman D'Artagnan & Multi-Vehicle Hijacking System
+ * GTA Warszawa (D'Artagnan Ursynów) - Sprint 2.0 (SCRUM-227)
  *
  * Implements: window.GameEntities contract specified in DESIGN.md:
  * - player: { x, y, angle, speed, inCar: boolean, fencingScore: number, draw(ctx, camera), update(keys, map) }
- *   - Fencing uniform: authentic white jacket, protective mask with mesh, fencing épée (szpada) with guard,
+ *   - Fencing uniform: authentic white jacket, protective mask with mesh, fencing épée with guard,
  *     and authentic D'Artagnan Ursynów shoulder badge/crest.
- * - car: { x, y, angle, speed, isOccupied: boolean, draw(ctx, camera), update(keys, map) }
- *   - Warsaw classic sports car / Syrena Sport with chassis, wheels, headlights, dual exhaust, and aerodynamic roof.
- * - toggleCarEntry(): Space key handler for entering & exiting vehicle within proximity.
+ * - car: Default Syrena Sport car entity (backward compatible with Sprint 1).
+ * - currentVehicle: Reference to currently driven vehicle (Syrena Sport or hijacked NPC vehicle).
+ * - vehiclePresets: Distinct driving physics per Polish classic model:
+ *     - syrena: Syrena Sport (lightweight, high top speed, agile sports handling)
+ *     - maluch: Fiat 126p (compact, snappy turns, lower top speed, low weight)
+ *     - polonez: FSO Polonez Caro (heavy sedan, steady cruising, balanced drift)
+ *     - nysa: Nysa 522 (minibus van, high inertia, wider turn radius, sturdy durability)
+ *     - fiat125p: Fiat 125p Duży Fiat (classic cruiser, solid acceleration, classic RWD)
+ * - toggleCarEntry(trafficEngine): Space key handler for entering/hijacking nearest stopped vehicle or exiting safely.
  */
 
 (function () {
   'use strict';
 
+  var VEHICLE_PRESETS = {
+    syrena: {
+      id: 'syrena',
+      name: 'Syrena Sport',
+      modelName: 'Syrena Sport (Warszawski Prototyp)',
+      shortName: 'Syrena Sport',
+      maxSpeed: 8.5,
+      acceleration: 0.32,
+      braking: 0.45,
+      reverseMaxSpeed: 3.0,
+      friction: 0.94,
+      turnSpeed: 0.048,
+      handlingLabel: 'Sportowy (Zwinny)',
+      driveType: 'RWD / Sport',
+      vmaxKmH: '136 km/h',
+      length: 52,
+      width: 28,
+      radius: 20,
+      color: '#c0392b'
+    },
+    maluch: {
+      id: 'maluch',
+      name: 'Fiat 126p (Maluch)',
+      modelName: 'Fiat 126p Maluch',
+      shortName: 'Fiat 126p',
+      maxSpeed: 5.8,
+      acceleration: 0.22,
+      braking: 0.38,
+      reverseMaxSpeed: 2.2,
+      friction: 0.92,
+      turnSpeed: 0.062, // Very snappy turning
+      handlingLabel: 'Superzwrotny',
+      driveType: 'RWD / Tylny silnik',
+      vmaxKmH: '92 km/h',
+      length: 36,
+      width: 22,
+      radius: 14,
+      color: '#f39c12'
+    },
+    polonez: {
+      id: 'polonez',
+      name: 'FSO Polonez Caro',
+      modelName: 'FSO Polonez Caro 1.6',
+      shortName: 'Polonez',
+      maxSpeed: 7.8,
+      acceleration: 0.28,
+      braking: 0.42,
+      reverseMaxSpeed: 2.8,
+      friction: 0.93,
+      turnSpeed: 0.042,
+      handlingLabel: 'Stabilny (Masywny)',
+      driveType: 'RWD / Sedan',
+      vmaxKmH: '125 km/h',
+      length: 48,
+      width: 26,
+      radius: 18,
+      color: '#2c3e50'
+    },
+    nysa: {
+      id: 'nysa',
+      name: 'Nysa 522',
+      modelName: 'Nysa 522 Mikrobus',
+      shortName: 'Nysa 522',
+      maxSpeed: 6.2,
+      acceleration: 0.20,
+      braking: 0.36,
+      reverseMaxSpeed: 2.4,
+      friction: 0.91,
+      turnSpeed: 0.035, // High inertia van
+      handlingLabel: 'Inercyjny (Mikrobus)',
+      driveType: 'RWD / Furgon',
+      vmaxKmH: '98 km/h',
+      length: 54,
+      width: 28,
+      radius: 20,
+      color: '#2980b9'
+    },
+    fiat125p: {
+      id: 'fiat125p',
+      name: 'Fiat 125p (Duży Fiat)',
+      modelName: 'Polski Fiat 125p 1500',
+      shortName: 'Fiat 125p',
+      maxSpeed: 7.4,
+      acceleration: 0.26,
+      braking: 0.40,
+      reverseMaxSpeed: 2.6,
+      friction: 0.93,
+      turnSpeed: 0.044,
+      handlingLabel: 'Klasyczny RWD',
+      driveType: 'RWD / Klasyk',
+      vmaxKmH: '118 km/h',
+      length: 46,
+      width: 26,
+      radius: 18,
+      color: '#f1c40f'
+    }
+  };
+
   var GameEntities = {
+    vehiclePresets: VEHICLE_PRESETS,
+    currentVehicle: null, // Points to whichever car D'Artagnan is currently driving
+
     // Swordsman D'Artagnan of Ursynów
     player: {
       x: 670,
@@ -33,12 +140,13 @@
 
       update: function (inputState, map) {
         if (this.inCar) {
-          // Player is inside car; position locked to car
-          if (GameEntities.car) {
-            this.x = GameEntities.car.x;
-            this.y = GameEntities.car.y;
-            this.angle = GameEntities.car.angle;
-            this.speed = GameEntities.car.speed;
+          // Player is inside active car; position locked to currentVehicle
+          var activeCar = GameEntities.currentVehicle || GameEntities.car;
+          if (activeCar) {
+            this.x = activeCar.x;
+            this.y = activeCar.y;
+            this.angle = activeCar.angle;
+            this.speed = activeCar.speed;
           }
           return;
         }
@@ -72,7 +180,6 @@
 
         // Collision check with Warsaw Map buildings & water
         if (map && typeof map.checkCollision === 'function') {
-          // Check combined X & Y first
           if (!map.checkCollision(nextX, nextY, this.radius)) {
             this.x = nextX;
             this.y = nextY;
@@ -81,7 +188,6 @@
             if (!map.checkCollision(nextX, this.y, this.radius)) {
               this.x = nextX;
             } else if (!map.checkCollision(this.x, nextY, this.radius)) {
-              // Slide along Y
               this.y = nextY;
             } else {
               this.speed = 0;
@@ -148,7 +254,6 @@
         ctx.stroke();
 
         // 4. D'Artagnan Ursynów Shoulder Badge / Crest on left shoulder
-        // Club colors: Royal Blue & Gold Fleur-de-lis / Letter "D"
         ctx.save();
         ctx.translate(-2, -9);
         // Blue badge shield
@@ -175,7 +280,6 @@
         ctx.fillRect(1, 6, 4, 2);
 
         // 5. Fencing Mask (Kask szermierczy)
-        // Black mesh faceplate with white reinforced bib (kołnierz)
         ctx.fillStyle = '#2d3436';
         ctx.beginPath();
         ctx.arc(4, 0, 6, 0, Math.PI * 2);
@@ -200,7 +304,7 @@
 
         // 6. Fencing Weapon: Épée (Szpada) in right hand
         ctx.save();
-        ctx.translate(6, 6); // Right hand grip
+        ctx.translate(6, 6);
 
         // Hand glove (white leather)
         ctx.fillStyle = '#ffffff';
@@ -208,7 +312,7 @@
         ctx.arc(0, 0, 3, 0, Math.PI * 2);
         ctx.fill();
 
-        // Bell guard (kosz szpady / coquille) - metallic sheen
+        // Bell guard (kosz szpady / coquille)
         ctx.fillStyle = '#bdc3c7';
         ctx.beginPath();
         ctx.arc(3, 0, 4, 0, Math.PI * 2);
@@ -233,25 +337,16 @@
 
         ctx.restore();
 
-        // 7. Interactive hint: If near car, display "Wciśnij SPACJĘ aby wsiąść"
-        var car = GameEntities.car;
-        if (car && !car.isOccupied) {
-          var dist = Math.hypot(this.x - car.x, this.y - car.y);
-          if (dist < 65) {
-            ctx.rotate(-this.angle); // keep text upright
-            ctx.fillStyle = '#f1c40f';
-            ctx.font = 'bold 11px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('▶ SPACJA: Wsiądź do Syreny', 0, -22);
-          }
-        }
-
         ctx.restore();
       }
     },
 
-    // Vehicle: Polish Syrena Sport / Warsaw Street Racer
+    // Default Sports Car: Polish Syrena Sport / Warsaw Street Racer
     car: {
+      id: 'syrena',
+      model: 'syrena',
+      modelName: 'Syrena Sport',
+      shortName: 'Syrena Sport',
       x: 740,
       y: 1890,
       angle: -Math.PI / 2, // Facing North
@@ -267,14 +362,14 @@
       width: 28,
       radius: 20,
       isOccupied: false,
+      color: '#c0392b',
       skidMarks: [],
 
       update: function (inputState, map) {
         var keys = inputState || {};
 
         if (this.isOccupied) {
-          // Steering is responsive while moving
-          var speedRatio = Math.abs(this.speed) / this.maxSpeed;
+          var speedRatio = Math.abs(this.speed) / (this.maxSpeed || 8.5);
           var effectiveTurn = this.turnSpeed * (0.6 + 0.4 * Math.min(speedRatio * 1.5, 1));
 
           if (keys.left) {
@@ -289,19 +384,15 @@
             this.speed = Math.min(this.speed + this.acceleration, this.maxSpeed);
           } else if (keys.down) {
             if (this.speed > 0.3) {
-              // Active braking
               this.speed = Math.max(this.speed - this.braking, 0);
             } else {
-              // Reverse gear
               this.speed = Math.max(this.speed - this.acceleration * 0.7, -this.reverseMaxSpeed);
             }
           } else {
-            // Coasting friction
             this.speed *= this.friction;
             if (Math.abs(this.speed) < 0.05) this.speed = 0;
           }
         } else {
-          // Unoccupied car gradually comes to full stop
           this.speed *= 0.85;
           if (Math.abs(this.speed) < 0.05) this.speed = 0;
         }
@@ -310,13 +401,11 @@
         var nextX = this.x + Math.cos(this.angle) * this.speed;
         var nextY = this.y + Math.sin(this.angle) * this.speed;
 
-        // Collision check with Warsaw buildings, river & borders
         if (map && typeof map.checkCollision === 'function') {
           if (!map.checkCollision(nextX, nextY, this.radius)) {
             this.x = nextX;
             this.y = nextY;
           } else {
-            // Hit obstacle - elastic bounce
             this.speed = -this.speed * 0.35;
           }
         } else {
@@ -324,7 +413,6 @@
           this.y = nextY;
         }
 
-        // Update player sync if driving
         if (this.isOccupied && GameEntities.player) {
           GameEntities.player.x = this.x;
           GameEntities.player.y = this.y;
@@ -345,17 +433,17 @@
         // 1. Vehicle Drop Shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.beginPath();
-        ctx.roundRect
-          ? ctx.roundRect(-26, -14, 54, 30, 8)
-          : ctx.rect(-26, -14, 54, 30);
+        if (ctx.roundRect) {
+          ctx.roundRect(-26, -14, 54, 30, 8);
+        } else {
+          ctx.rect(-26, -14, 54, 30);
+        }
         ctx.fill();
 
-        // 2. Wheels / Wide Racing Tires (Top-down view)
+        // 2. Wheels / Wide Racing Tires
         ctx.fillStyle = '#111111';
-        // Front wheels
         ctx.fillRect(12, -15, 11, 4);
         ctx.fillRect(12, 11, 11, 4);
-        // Rear wheels
         ctx.fillRect(-20, -15, 11, 4);
         ctx.fillRect(-20, 11, 11, 4);
 
@@ -366,35 +454,40 @@
         ctx.fillRect(-17, -14, 5, 2);
         ctx.fillRect(-17, 12, 5, 2);
 
-        // 3. Car Bodywork / Chassis (Classic Warsaw Syrena Sport Carmine Red)
-        ctx.fillStyle = '#c0392b';
+        // 3. Bodywork / Chassis (Syrena Carmine Red)
+        ctx.fillStyle = this.color || '#c0392b';
         ctx.beginPath();
-        ctx.roundRect
-          ? ctx.roundRect(-25, -13, 50, 26, 6)
-          : ctx.rect(-25, -13, 50, 26);
+        if (ctx.roundRect) {
+          ctx.roundRect(-25, -13, 50, 26, 6);
+        } else {
+          ctx.rect(-25, -13, 50, 26);
+        }
         ctx.fill();
 
-        // Sport Racing Stripes (White / Gold Warsaw tribute)
+        // Racing Stripes
         ctx.fillStyle = '#ecf0f1';
         ctx.fillRect(-25, -3, 50, 6);
         ctx.fillStyle = '#f1c40f';
         ctx.fillRect(-25, -1, 50, 2);
 
-        // Front Hood & Aerodynamic curves
+        // Front Hood
         ctx.fillStyle = '#e74c3c';
         ctx.beginPath();
-        ctx.roundRect
-          ? ctx.roundRect(4, -11, 17, 22, 4)
-          : ctx.rect(4, -11, 17, 22);
+        if (ctx.roundRect) {
+          ctx.roundRect(4, -11, 17, 22, 4);
+        } else {
+          ctx.rect(4, -11, 17, 22);
+        }
         ctx.fill();
 
         // 4. Windshield & Cabin Roof
-        // Front windshield (tinted glass)
         ctx.fillStyle = '#2c3e50';
         ctx.beginPath();
-        ctx.roundRect
-          ? ctx.roundRect(-12, -10, 18, 20, 3)
-          : ctx.rect(-12, -10, 18, 20);
+        if (ctx.roundRect) {
+          ctx.roundRect(-12, -10, 18, 20, 3);
+        } else {
+          ctx.rect(-12, -10, 18, 20);
+        }
         ctx.fill();
 
         // Glass reflection shine
@@ -411,28 +504,25 @@
         ctx.fillStyle = '#962d22';
         ctx.fillRect(-10, -8, 12, 16);
 
-        // 5. Driver visualization if occupied (Swordsman mask & jacket visible inside)
+        // 5. Driver visualization if occupied
         if (this.isOccupied) {
-          ctx.fillStyle = '#2d3436'; // Fencing mask
+          ctx.fillStyle = '#2d3436';
           ctx.beginPath();
           ctx.arc(-2, -1, 4.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#ffffff'; // White uniform collar
+          ctx.fillStyle = '#ffffff';
           ctx.beginPath();
           ctx.arc(-5, -1, 3.5, 0, Math.PI * 2);
           ctx.fill();
-          // Emblem visible inside
           ctx.fillStyle = '#0984e3';
           ctx.fillRect(-7, -4, 2, 2);
         }
 
         // 6. Lights
-        // Xenon Headlights
         ctx.fillStyle = '#f9ca24';
         ctx.fillRect(23, -11, 3, 5);
         ctx.fillRect(23, 6, 3, 5);
 
-        // Active headlight beams when driving
         if (this.isOccupied) {
           ctx.fillStyle = 'rgba(249, 202, 36, 0.2)';
           ctx.beginPath();
@@ -465,57 +555,243 @@
     },
 
     /**
-     * Toggles player entering or exiting the vehicle on Spacebar press.
-     * Enforces proximity check and ejects player safely to the vehicle flank.
+     * Applies a driving preset (acceleration, top speed, handling, dimensions)
+     * to a hijacked NPC vehicle and equips it with active driving physics.
      */
-    toggleCarEntry: function () {
-      var player = this.player;
-      var car = this.car;
+    upgradeHijackedVehicle: function (npcVehicle) {
+      var modelKey = npcVehicle.model || 'syrena';
+      var preset = VEHICLE_PRESETS[modelKey] || VEHICLE_PRESETS.syrena;
 
-      if (!player || !car) return;
+      npcVehicle.isHijacked = true;
+      npcVehicle.isOccupied = true;
+      npcVehicle.maxSpeed = preset.maxSpeed;
+      npcVehicle.acceleration = preset.acceleration;
+      npcVehicle.braking = preset.braking;
+      npcVehicle.reverseMaxSpeed = preset.reverseMaxSpeed;
+      npcVehicle.friction = preset.friction;
+      npcVehicle.turnSpeed = preset.turnSpeed;
+      npcVehicle.handlingLabel = preset.handlingLabel;
+      npcVehicle.driveType = preset.driveType;
+      npcVehicle.vmaxKmH = preset.vmaxKmH;
+      npcVehicle.modelName = preset.modelName;
+      npcVehicle.shortName = preset.shortName;
+
+      // Attach player drive update loop to NPC car
+      npcVehicle.update = function (inputState, map) {
+        var keys = inputState || {};
+
+        if (this.isOccupied) {
+          var speedRatio = Math.abs(this.speed) / (this.maxSpeed || 6.0);
+          var effectiveTurn = this.turnSpeed * (0.6 + 0.4 * Math.min(speedRatio * 1.5, 1));
+
+          if (keys.left) {
+            this.angle -= (this.speed >= 0 ? 1 : -1) * effectiveTurn;
+          }
+          if (keys.right) {
+            this.angle += (this.speed >= 0 ? 1 : -1) * effectiveTurn;
+          }
+
+          if (keys.up) {
+            this.speed = Math.min(this.speed + this.acceleration, this.maxSpeed);
+            this.brakeLights = false;
+          } else if (keys.down) {
+            if (this.speed > 0.3) {
+              this.speed = Math.max(this.speed - this.braking, 0);
+              this.brakeLights = true;
+            } else {
+              this.speed = Math.max(this.speed - this.acceleration * 0.7, -this.reverseMaxSpeed);
+              this.brakeLights = true;
+            }
+          } else {
+            this.speed *= this.friction;
+            if (Math.abs(this.speed) < 0.05) this.speed = 0;
+            this.brakeLights = false;
+          }
+        } else {
+          this.speed *= 0.85;
+          if (Math.abs(this.speed) < 0.05) this.speed = 0;
+          this.brakeLights = false;
+        }
+
+        var nextX = this.x + Math.cos(this.angle) * this.speed;
+        var nextY = this.y + Math.sin(this.angle) * this.speed;
+
+        if (map && typeof map.checkCollision === 'function') {
+          if (!map.checkCollision(nextX, nextY, this.radius)) {
+            this.x = nextX;
+            this.y = nextY;
+          } else {
+            this.speed = -this.speed * 0.35;
+          }
+        } else {
+          this.x = nextX;
+          this.y = nextY;
+        }
+
+        if (this.isOccupied && GameEntities.player) {
+          GameEntities.player.x = this.x;
+          GameEntities.player.y = this.y;
+          GameEntities.player.angle = this.angle;
+          GameEntities.player.speed = this.speed;
+        }
+      };
+
+      return npcVehicle;
+    },
+
+    /**
+     * Contract method specified in DESIGN.md:
+     * Handles Spacebar press for multi-vehicle hijacking:
+     * - If in car -> exits safely to curb and releases vehicle.
+     * - If walking -> searches for nearest stopped NPC vehicle (via TrafficEngine) or Syrena Sport.
+     * - Transfers control, equips vehicle with custom presets, and updates HUD.
+     */
+    toggleCarEntry: function (trafficEngine) {
+      var player = this.player;
+      var engine = trafficEngine || window.TrafficEngine;
+
+      if (!player) return;
 
       if (player.inCar) {
-        // Exit car: place player safely beside car (driver's side flank)
-        var exitDistance = 34;
-        var exitAngle = car.angle - Math.PI / 2; // Left side of vehicle
-        var safeX = car.x + Math.cos(exitAngle) * exitDistance;
-        var safeY = car.y + Math.sin(exitAngle) * exitDistance;
+        // --- EXITING ACTIVE VEHICLE ---
+        var currentCar = this.currentVehicle || this.car;
+        if (!currentCar) return;
+
+        var exitDistance = (currentCar.width ? currentCar.width / 2 + 18 : 34);
+        var exitAngle = currentCar.angle - Math.PI / 2; // Driver's side
+        var safeX = currentCar.x + Math.cos(exitAngle) * exitDistance;
+        var safeY = currentCar.y + Math.sin(exitAngle) * exitDistance;
 
         // Verify collision safety with WarsawMap
         if (window.WarsawMap && typeof window.WarsawMap.checkCollision === 'function') {
           if (window.WarsawMap.checkCollision(safeX, safeY, player.radius)) {
-            // Try right side if left is blocked
-            exitAngle = car.angle + Math.PI / 2;
-            safeX = car.x + Math.cos(exitAngle) * exitDistance;
-            safeY = car.y + Math.sin(exitAngle) * exitDistance;
+            exitAngle = currentCar.angle + Math.PI / 2;
+            safeX = currentCar.x + Math.cos(exitAngle) * exitDistance;
+            safeY = currentCar.y + Math.sin(exitAngle) * exitDistance;
           }
         }
 
         player.x = safeX;
         player.y = safeY;
-        player.angle = car.angle;
+        player.angle = currentCar.angle;
         player.speed = 0;
         player.inCar = false;
-        car.isOccupied = false;
-        console.log("Szermierz D'Artagnan wysiadł z auta na ulicy Warszawy");
-      } else {
-        // Enter car: proximity check (distance < 65px)
-        var dist = Math.hypot(player.x - car.x, player.y - car.y);
-        if (dist <= 65) {
-          player.inCar = true;
-          car.isOccupied = true;
-          // Synchronize positions
-          player.x = car.x;
-          player.y = car.y;
-          // Award fencing explorer points for driving!
-          player.fencingScore += 25;
-          console.log("Szermierz D'Artagnan wsiadł za kółko Syreny Sport!");
-        } else {
-          console.log("Za daleko od auta! Podejdź bliżej (" + Math.round(dist) + "px / 65px)");
+        currentCar.isOccupied = false;
+
+        console.log("Szermierz D'Artagnan wysiadł z " + (currentCar.shortName || 'auta') + " na ulicy Warszawy.");
+        this.currentVehicle = null;
+        return;
+      }
+
+      // --- ENTERING / HIJACKING VEHICLE ---
+      var candidate = null;
+      var candidateDist = 999;
+
+      // 1. Check default Syrena Sport
+      if (this.car && !this.car.isOccupied) {
+        var distToSyrena = Math.hypot(player.x - this.car.x, player.y - this.car.y);
+        if (distToSyrena <= 68) {
+          candidate = this.car;
+          candidateDist = distToSyrena;
         }
       }
+
+      // 2. Check stopped NPC traffic vehicles via TrafficEngine
+      if (engine && typeof engine.getNearestStoppedVehicle === 'function') {
+        var nearestNPC = engine.getNearestStoppedVehicle(player.x, player.y, 68);
+        if (nearestNPC) {
+          var distToNPC = Math.hypot(player.x - nearestNPC.x, player.y - nearestNPC.y);
+          if (distToNPC < candidateDist) {
+            candidate = nearestNPC;
+            candidateDist = distToNPC;
+          }
+        }
+      }
+
+      // 3. Fallback: check all vehicles in TrafficEngine if stopped
+      if (!candidate && engine && Array.isArray(engine.vehicles)) {
+        for (var i = 0; i < engine.vehicles.length; i++) {
+          var v = engine.vehicles[i];
+          if (v.isOccupied) continue;
+          if (v.speed < 0.9) {
+            var d = Math.hypot(player.x - v.x, player.y - v.y);
+            if (d <= 68 && d < candidateDist) {
+              candidate = v;
+              candidateDist = d;
+            }
+          }
+        }
+      }
+
+      if (candidate) {
+        // Upgrade candidate if it's an NPC vehicle
+        if (candidate !== this.car) {
+          this.upgradeHijackedVehicle(candidate);
+        } else {
+          candidate.isOccupied = true;
+          candidate.handlingLabel = VEHICLE_PRESETS.syrena.handlingLabel;
+          candidate.driveType = VEHICLE_PRESETS.syrena.driveType;
+          candidate.vmaxKmH = VEHICLE_PRESETS.syrena.vmaxKmH;
+          candidate.modelName = VEHICLE_PRESETS.syrena.modelName;
+          candidate.shortName = VEHICLE_PRESETS.syrena.shortName;
+        }
+
+        player.inCar = true;
+        this.currentVehicle = candidate;
+        player.x = candidate.x;
+        player.y = candidate.y;
+
+        // Fencing explorer points award
+        player.fencingScore += 30;
+
+        console.log("Szermierz D'Artagnan przejął stery: " + (candidate.modelName || candidate.shortName) + "!");
+      } else {
+        console.log("Brak zatrzymanego auta w zasięgu! Podejdź do zatrzymanego pojazdu lub Syreny Sport (Spacja).");
+      }
+    },
+
+    /**
+     * Returns the currently active vehicle preset or null.
+     */
+    getActivePreset: function () {
+      if (!this.player || !this.player.inCar) return null;
+      var active = this.currentVehicle || this.car;
+      if (!active) return null;
+      var key = active.model || 'syrena';
+      return VEHICLE_PRESETS[key] || VEHICLE_PRESETS.syrena;
+    },
+
+    /**
+     * Proximity query to check if D'Artagnan is near any stopped vehicle eligible for entry.
+     */
+    getNearbyDrivableVehicle: function (trafficEngine) {
+      var player = this.player;
+      if (!player || player.inCar) return null;
+
+      var engine = trafficEngine || window.TrafficEngine;
+
+      // Check Syrena Sport
+      if (this.car && !this.car.isOccupied) {
+        var distSyrena = Math.hypot(player.x - this.car.x, player.y - this.car.y);
+        if (distSyrena <= 68) {
+          return this.car;
+        }
+      }
+
+      // Check traffic vehicles
+      if (engine && typeof engine.getNearestStoppedVehicle === 'function') {
+        var nearestNPC = engine.getNearestStoppedVehicle(player.x, player.y, 68);
+        if (nearestNPC) {
+          return nearestNPC;
+        }
+      }
+
+      return null;
     }
   };
+
+  // Initialize currentVehicle to car initially
+  GameEntities.currentVehicle = null;
 
   // Expose to window adhering to DESIGN.md
   window.GameEntities = GameEntities;

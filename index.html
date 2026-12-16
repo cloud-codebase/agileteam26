@@ -33,13 +33,42 @@
     <main id="viewport-wrapper">
       <canvas id="gameCanvas" width="960" height="600"></canvas>
 
+      <!-- Dynamic Hijack Prompt Overlay (when near stopped / drivable cars) -->
+      <div id="hijack-prompt" class="hud-prompt hidden">
+        <span class="prompt-icon">🚗</span>
+        <span class="prompt-key">SPACJA</span>
+        <span id="hijack-prompt-text" class="prompt-label">Wsiądź do auta</span>
+      </div>
+
       <div id="hud">
         <div class="hud-left">
           <div class="status-card">
-            <span class="status-icon">🤺</span>
+            <span id="status-icon" class="status-icon">🤺</span>
             <div class="status-texts">
               <span class="status-title">STATUS POSTACI</span>
               <span id="status-mode" class="status-value">Pieszo: Szermierz D'Artagnan</span>
+            </div>
+          </div>
+
+          <!-- Active Vehicle Card (Model, Vmax, Handling, Durability) -->
+          <div id="vehicle-card" class="vehicle-card hidden">
+            <div class="veh-header">
+              <span class="veh-badge">POJAZD</span>
+              <span id="vehicle-model-name" class="veh-name">Syrena Sport</span>
+            </div>
+            <div class="veh-specs">
+              <div class="veh-spec-item">
+                <span class="spec-label">V-MAX:</span>
+                <span id="vehicle-stat-vmax" class="spec-value">136 km/h</span>
+              </div>
+              <div class="veh-spec-item">
+                <span class="spec-label">STER:</span>
+                <span id="vehicle-stat-handling" class="spec-value">Sportowy</span>
+              </div>
+              <div class="veh-spec-item">
+                <span class="spec-label">NAPĘD:</span>
+                <span id="vehicle-stat-drive" class="spec-value">RWD</span>
+              </div>
             </div>
           </div>
         </div>
@@ -53,7 +82,7 @@
             <span class="guide-text">Ruch/Jazda</span>
             <span class="divider">|</span>
             <span class="key-badge space-badge">SPACJA</span>
-            <span class="guide-text">Wsiądź / Wysiądź z auta</span>
+            <span id="controls-space-text" class="guide-text">Wsiądź / Wysiądź</span>
           </div>
         </div>
 
@@ -67,7 +96,7 @@
     </main>
 
     <footer id="game-footer">
-      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów</span>
+      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów (Sprint 2.0)</span>
     </footer>
   </div>
 

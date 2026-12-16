@@ -146,6 +146,66 @@ h1 {
   background-color: #27272a;
 }
 
+/* Interactive Hijack Prompt Badge */
+.hud-prompt {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid var(--accent-gold);
+  border-radius: 30px;
+  padding: 8px 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 8px 25px rgba(245, 158, 11, 0.45);
+  pointer-events: none;
+  z-index: 20;
+  animation: pulseGlow 1.6s infinite ease-in-out;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.hud-prompt.hidden {
+  opacity: 0;
+  transform: translate(-50%, -10px);
+  pointer-events: none;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+    border-color: #f59e0b;
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(245, 158, 11, 0.9);
+    border-color: #fde047;
+  }
+}
+
+.prompt-icon {
+  font-size: 18px;
+}
+
+.prompt-key {
+  background: #1e3a8a;
+  color: #fff;
+  border: 1px solid #3b82f6;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  font-family: monospace;
+}
+
+.prompt-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fef08a;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
 /* HUD Overlay */
 #hud {
   position: absolute;
@@ -154,24 +214,30 @@ h1 {
   right: 12px;
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-end;
   pointer-events: none;
   gap: 10px;
 }
 
-.status-card, .controls-card, .mission-card {
+.hud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.status-card, .controls-card, .mission-card, .vehicle-card {
   pointer-events: auto;
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(10px);
   padding: 8px 14px;
   border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
 }
 
 .status-card {
+  display: flex;
+  align-items: center;
   gap: 10px;
 }
 
@@ -197,7 +263,67 @@ h1 {
   color: #facc15;
 }
 
+/* Vehicle Card HUD */
+.vehicle-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+  border-left: 3px solid #34d399;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.vehicle-card.hidden {
+  display: none;
+}
+
+.veh-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.veh-badge {
+  background: #059669;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.5px;
+}
+
+.veh-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: #a7f3d0;
+}
+
+.veh-specs {
+  display: flex;
+  gap: 12px;
+  font-size: 10px;
+}
+
+.veh-spec-item {
+  display: flex;
+  gap: 4px;
+}
+
+.spec-label {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.spec-value {
+  color: #fff;
+  font-weight: 700;
+}
+
+/* Controls Guide */
 .controls-card {
+  display: flex;
+  align-items: center;
   gap: 6px;
   font-size: 12px;
 }
@@ -230,7 +356,10 @@ h1 {
   margin: 0 4px;
 }
 
+/* Mission Card */
 .mission-card {
+  display: flex;
+  align-items: center;
   gap: 8px;
   font-size: 12px;
 }
