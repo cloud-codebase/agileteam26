@@ -90,6 +90,16 @@
                 <span id="vehicle-stat-drive" class="spec-value">RWD</span>
               </div>
             </div>
+            <!-- Car Durability / HP Health Bar (SCRUM-238) -->
+            <div class="veh-durability-container">
+              <div class="durability-header">
+                <span class="durability-label">STAN TECHNICZNY (HP):</span>
+                <span id="vehicle-durability-text" class="durability-text">100% (Sprawny)</span>
+              </div>
+              <div class="durability-bar-bg">
+                <div id="vehicle-durability-fill" class="durability-bar-fill" style="width: 100%;"></div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -107,16 +117,27 @@
         </div>
 
         <div class="hud-right">
-          <div class="mission-card">
-            <span class="mission-tag">MISJA</span>
-            <span id="mission-text">Eksploruj stolicę od KEN po PKiN</span>
+          <!-- Active Mission Tracker Card in HUD right (SCRUM-239) -->
+          <div id="mission-tracker" class="mission-card">
+            <div class="mission-header-row">
+              <span class="mission-tag">MISJA</span>
+              <span id="mission-title" class="mission-title-text">Eksploracja Warszawy</span>
+            </div>
+            <span id="mission-objective" class="mission-obj-text">Odwiedź SP340 na Lokajskiego lub PKiN</span>
+            <div class="mission-footer-row">
+              <span id="mission-timer" class="mission-timer-badge">--:--</span>
+              <span id="mission-reward" class="mission-reward-badge">+100 pkt</span>
+            </div>
           </div>
         </div>
       </div>
+
+      <!-- Toast notification for mission events or car wreck -->
+      <div id="mission-notification" class="mission-toast hidden"></div>
     </main>
 
     <footer id="game-footer">
-      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów (Sprint 4.0 SP340 Edition)</span>
+      <span>Warszawa 2D Top-Down • Silnik Canvas • Projekt Trzech Muszkieterów (Sprint 4.0 SP340 &amp; Car Destruction Edition)</span>
     </footer>
   </div>
 

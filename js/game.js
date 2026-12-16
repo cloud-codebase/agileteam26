@@ -2,7 +2,7 @@
  * GTA Warszawa - D'Artagnan Ursynów Edition
  * Main Game Loop, Input Controller, HUD Management, Multi-Vehicle Coordinator & Teleportation Guide
  * Athos (Senior Developer) - SCRUM-221 / SCRUM-226 / SCRUM-233
- * Aramis (Senior Developer) - SCRUM-227 / SCRUM-231 / SCRUM-233 (Multi-Vehicle Hijacking & Demo Teleportation HUD)
+ * Aramis (Senior Developer) - SCRUM-227 / SCRUM-231 / SCRUM-233 / SCRUM-238 (Car Destruction Engine & Durability HUD)
  * Porthos (Senior Developer) - SCRUM-237 (SP340 Ursynów Quick-Teleport Integration)
  */
 
@@ -21,14 +21,12 @@
       ArrowLeft: false,
       ArrowRight: false,
       Space: false,
-      // Mapping for WASD
       KeyW: false,
       KeyS: false,
       KeyA: false,
       KeyD: false
     },
 
-    // Normalized directional access for entities
     inputState: {
       up: false,
       down: false,
@@ -37,7 +35,6 @@
       space: false
     },
 
-    // Fallback entities if GameEntities is not yet loaded
     fallbackPlayer: {
       x: 600,
       y: 1900,
@@ -52,6 +49,8 @@
       y: 1900,
       angle: 0,
       speed: 0,
+      durability: 100,
+      isWrecked: false,
       isOccupied: false
     },
 
@@ -66,19 +65,17 @@
       this.setupEventListeners();
       this.setupTeleportGuide();
 
-      // Initialize map if available
       if (window.WarsawMap && typeof window.WarsawMap.init === 'function') {
         window.WarsawMap.init();
       }
 
-      // Initialize TrafficEngine if available
       if (window.TrafficEngine && typeof window.TrafficEngine.init === 'function') {
         window.TrafficEngine.init(window.WarsawMap);
       }
 
       this.isRunning = true;
       requestAnimationFrame(this.loop.bind(this));
-      console.log('GTA Warszawa initialized successfully with Multi-Vehicle Hijacking and Retro Warsaw Guide');
+      console.log('GTA Warszawa initialized with Car Destruction Engine and Durability HUD');
     },
 
     /**
@@ -145,11 +142,9 @@
           this.keys.Space = true;
           prevent = true;
 
-          // Trigger multi-vehicle hijacking / vehicle entry / exit action on space press
           if (window.GameEntities && typeof window.GameEntities.toggleCarEntry === 'function') {
             window.GameEntities.toggleCarEntry(window.TrafficEngine);
           } else {
-            // Local fallback simulation
             this.fallbackPlayer.inCar = !this.fallbackPlayer.inCar;
             this.fallbackCar.isOccupied = this.fallbackPlayer.inCar;
           }
@@ -205,7 +200,6 @@
       this.inputState.space = this.keys.Space;
     },
 
-    // Main animation loop
     loop: function () {
       if (!this.isRunning) return;
 
@@ -216,24 +210,21 @@
     },
 
     update: function () {
-      // 1. Entities Update (Player, Syrena Sport or Hijacked Vehicle)
+      // 1. Entities Update
       if (window.GameEntities) {
         if (window.GameEntities.player && typeof window.GameEntities.player.update === 'function') {
           window.GameEntities.player.update(this.inputState, window.WarsawMap);
         }
 
-        // Update active driven vehicle if driving
         var activeVehicle = window.GameEntities.currentVehicle || window.GameEntities.car;
         if (activeVehicle && typeof activeVehicle.update === 'function') {
           activeVehicle.update(this.inputState, window.WarsawMap);
         }
 
-        // If active vehicle is not the default Syrena Sport, also update Syrena deceleration
         if (activeVehicle !== window.GameEntities.car && window.GameEntities.car && typeof window.GameEntities.car.update === 'function') {
           window.GameEntities.car.update({}, window.WarsawMap);
         }
       } else {
-        // Fallback updates
         const activeEntity = this.fallbackPlayer.inCar ? this.fallbackCar : this.fallbackPlayer;
         const maxSpd = this.fallbackPlayer.inCar ? 6.0 : 2.5;
 
@@ -257,7 +248,7 @@
         }
       }
 
-      // 2. Traffic Engine Update (SCRUM-226 & SCRUM-235)
+      // 2. Traffic Engine Update
       if (window.TrafficEngine && typeof window.TrafficEngine.update === 'function') {
         const playerCar = (window.GameEntities && (window.GameEntities.currentVehicle || window.GameEntities.car))
           ? (window.GameEntities.currentVehicle || window.GameEntities.car)
@@ -271,7 +262,13 @@
         window.WarsawMap.camera.update(target.x, target.y);
       }
 
-      // 4. HUD Updates
+      // 4. Mission Manager Update (if loaded by Athos in Wave 2)
+      if (window.MissionManager && typeof window.MissionManager.update === 'function') {
+        const activeCar = (window.GameEntities && window.GameEntities.currentVehicle) || (window.GameEntities ? window.GameEntities.car : null);
+        window.MissionManager.update(0.016, window.GameEntities ? window.GameEntities.player : this.fallbackPlayer, activeCar);
+      }
+
+      // 5. HUD Updates
       this.updateHUD(target);
     },
 
@@ -303,24 +300,27 @@
         this.drawFallbackMap(ctx, camera);
       }
 
-      // 2. Draw Traffic Engine NPC Vehicles (SCRUM-226 & SCRUM-235)
+      // 2. Draw Traffic Engine NPC Vehicles
       if (window.TrafficEngine && typeof window.TrafficEngine.draw === 'function') {
         window.TrafficEngine.draw(ctx, camera);
       }
 
       // 3. Draw Entities (Car & Player)
       if (window.GameEntities) {
-        // Draw default Syrena Sport if it's not the one drawn inside TrafficEngine
         if (window.GameEntities.car && typeof window.GameEntities.car.draw === 'function') {
           window.GameEntities.car.draw(ctx, camera);
         }
 
-        // Draw Player (on foot)
         if (window.GameEntities.player && typeof window.GameEntities.player.draw === 'function') {
           window.GameEntities.player.draw(ctx, camera);
         }
       } else {
         this.drawFallbackEntities(ctx, camera);
+      }
+
+      // 4. Draw Mission Waypoint Markers if active (Athos SCRUM-239 hook)
+      if (window.MissionManager && typeof window.MissionManager.draw === 'function') {
+        window.MissionManager.draw(ctx, camera);
       }
     },
 
@@ -344,20 +344,6 @@
         ctx.lineTo(this.canvas.width, y);
       }
       ctx.stroke();
-
-      ctx.fillStyle = '#1e272e';
-      const roadScreenY = 1850 - (camera.y || 0);
-      if (roadScreenY > -100 && roadScreenY < this.canvas.height + 100) {
-        ctx.fillRect(0, roadScreenY, this.canvas.width, 100);
-        ctx.strokeStyle = '#f1c40f';
-        ctx.setLineDash([20, 15]);
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(0, roadScreenY + 50);
-        ctx.lineTo(this.canvas.width, roadScreenY + 50);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
     },
 
     drawFallbackEntities: function (ctx, camera) {
@@ -372,42 +358,9 @@
       ctx.translate(carScreenX, carScreenY);
       ctx.rotate(car.angle);
 
-      ctx.fillStyle = '#e74c3c';
+      ctx.fillStyle = car.isWrecked ? '#222' : '#e74c3c';
       ctx.fillRect(-22, -12, 44, 24);
-      ctx.fillStyle = '#2c3e50';
-      ctx.fillRect(-8, -9, 18, 18);
-      ctx.fillStyle = '#f1c40f';
-      ctx.fillRect(20, -10, 4, 6);
-      ctx.fillRect(20, 4, 4, 6);
-
       ctx.restore();
-
-      if (!this.fallbackPlayer.inCar) {
-        const player = this.fallbackPlayer;
-        const pScreenX = player.x - camX;
-        const pScreenY = player.y - camY;
-
-        ctx.save();
-        ctx.translate(pScreenX, pScreenY);
-        ctx.rotate(player.angle);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(0, 0, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#0984e3';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.strokeStyle = '#dfe6e9';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(8, 4);
-        ctx.lineTo(26, 4);
-        ctx.stroke();
-
-        ctx.restore();
-      }
     },
 
     updateHUD: function (activeEntity) {
@@ -424,13 +377,7 @@
         if (window.WarsawMap && typeof window.WarsawMap.getDistrict === 'function') {
           districtEl.textContent = window.WarsawMap.getDistrict(activeEntity.x, activeEntity.y);
         } else {
-          if (activeEntity.y > 1500) {
-            districtEl.textContent = 'Ursynów (KEN)';
-          } else if (activeEntity.y > 800) {
-            districtEl.textContent = 'Mokotów';
-          } else {
-            districtEl.textContent = 'Śródmieście (PKiN)';
-          }
+          districtEl.textContent = 'Ursynów';
         }
       }
 
@@ -447,9 +394,15 @@
       if (statusModeEl) {
         if (inCar && activeCar) {
           const modelName = activeCar.modelName || activeCar.shortName || 'Syrena Sport';
-          statusModeEl.textContent = `W aucie: ${modelName}`;
-          statusModeEl.style.color = '#34d399';
-          if (statusIconEl) statusIconEl.textContent = '🚗';
+          if (activeCar.isWrecked) {
+            statusModeEl.textContent = `W aucie: ${modelName} (WRAK / ZNISZCZONY)`;
+            statusModeEl.style.color = '#ef4444';
+            if (statusIconEl) statusIconEl.textContent = '💥';
+          } else {
+            statusModeEl.textContent = `W aucie: ${modelName}`;
+            statusModeEl.style.color = '#34d399';
+            if (statusIconEl) statusIconEl.textContent = '🚗';
+          }
         } else {
           statusModeEl.textContent = "Pieszo: Szermierz D'Artagnan";
           statusModeEl.style.color = '#facc15';
@@ -457,8 +410,11 @@
         }
       }
 
-      // 4. Vehicle Card HUD (#vehicle-card)
+      // 4. Vehicle Card HUD & Durability HP Bar (#vehicle-card, #vehicle-durability-fill, #vehicle-durability-text)
       const vehicleCardEl = document.getElementById('vehicle-card');
+      const durFillEl = document.getElementById('vehicle-durability-fill');
+      const durTextEl = document.getElementById('vehicle-durability-text');
+
       if (vehicleCardEl) {
         if (inCar && activeCar) {
           vehicleCardEl.classList.remove('hidden');
@@ -472,8 +428,45 @@
           if (vmaxEl) vmaxEl.textContent = activeCar.vmaxKmH || `${Math.round((activeCar.maxSpeed || 8.5) * 16)} km/h`;
           if (handlingEl) handlingEl.textContent = activeCar.handlingLabel || 'Standardowy';
           if (driveEl) driveEl.textContent = activeCar.driveType || 'RWD';
+
+          // Durability / HP display
+          const hp = typeof activeCar.durability === 'number' ? Math.max(0, Math.min(100, activeCar.durability)) : 100;
+          const isWreck = activeCar.isWrecked || hp <= 0;
+
+          if (durFillEl) {
+            durFillEl.style.width = `${hp}%`;
+            durFillEl.className = 'durability-bar-fill';
+            if (isWreck) {
+              durFillEl.classList.add('wreck');
+            } else if (hp < 30) {
+              durFillEl.classList.add('low');
+            } else if (hp < 60) {
+              durFillEl.classList.add('medium');
+            }
+          }
+
+          if (durTextEl) {
+            durTextEl.className = 'durability-text';
+            if (isWreck) {
+              durTextEl.textContent = '0% (WRAK / ZNISZCZONY)';
+              durTextEl.classList.add('wrecked');
+              vehicleCardEl.classList.add('wrecked');
+            } else {
+              vehicleCardEl.classList.remove('wrecked');
+              if (hp < 40) {
+                durTextEl.textContent = `${hp}% (Uszkodzony - Dymi)`;
+                durTextEl.classList.add('critical');
+              } else if (hp < 75) {
+                durTextEl.textContent = `${hp}% (Wgnieciony)`;
+                durTextEl.classList.add('warning');
+              } else {
+                durTextEl.textContent = `${hp}% (Sprawny)`;
+              }
+            }
+          }
         } else {
           vehicleCardEl.classList.add('hidden');
+          vehicleCardEl.classList.remove('wrecked');
         }
       }
 
@@ -484,12 +477,12 @@
       if (hijackPromptEl) {
         if (!inCar && window.GameEntities && typeof window.GameEntities.getNearbyDrivableVehicle === 'function') {
           const nearbyVeh = window.GameEntities.getNearbyDrivableVehicle(window.TrafficEngine);
-          if (nearbyVeh) {
+          if (nearbyVeh && !nearbyVeh.isWrecked) {
             hijackPromptEl.classList.remove('hidden');
             hijackPromptEl.classList.add('active');
             if (hijackPromptTextEl) {
               const carName = nearbyVeh.shortName || nearbyVeh.modelName || 'Pojazd';
-              hijackPromptTextEl.textContent = `Wsiądź do: ${carName}`;
+              hijackPromptTextEl.textContent = `Wsiądź do: ${carName} (${nearbyVeh.durability || 100}% HP)`;
             }
           } else {
             hijackPromptEl.classList.add('hidden');
@@ -516,10 +509,8 @@
     }
   };
 
-  // Expose global Game contract
   window.Game = Game;
 
-  // Start on DOM ready
   document.addEventListener('DOMContentLoaded', () => {
     Game.init();
   });
