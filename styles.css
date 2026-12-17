@@ -1,0 +1,294 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+body {
+  background-color: #11141a;
+  color: #f1f2f6;
+  font-family: 'Trebuchet MS', 'Impact', 'Segoe UI', sans-serif;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+}
+
+#game-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background-color: #1e272e;
+}
+
+#game-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ========================================================
+   HUD HEADER & OVERLAYS (Retro GTA Style)
+   ======================================================== */
+.hud-top-right {
+  position: absolute;
+  top: 20px;
+  right: 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 100;
+  text-shadow: 2px 2px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000;
+}
+
+#hud-cash {
+  font-family: 'Impact', 'Arial Black', sans-serif;
+  font-size: 32px;
+  color: #2ecc71;
+  letter-spacing: 1.5px;
+}
+
+#hud-wanted {
+  display: flex;
+  gap: 4px;
+}
+
+.star {
+  font-size: 24px;
+  color: #7f8c8d;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.star.active {
+  color: #f1c40f;
+  transform: scale(1.15);
+  filter: drop-shadow(0 0 6px rgba(241, 196, 15, 0.9));
+}
+
+#hud-pierogi {
+  font-size: 20px;
+  font-weight: 800;
+  color: #f39c12;
+  background: rgba(0, 0, 0, 0.65);
+  padding: 4px 12px;
+  border-radius: 6px;
+  border-left: 4px solid #f39c12;
+}
+
+/* Top Left Mission Banner */
+.hud-top-left {
+  position: absolute;
+  top: 20px;
+  left: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 100;
+}
+
+.title-badge {
+  font-family: 'Impact', cursive, sans-serif;
+  font-size: 26px;
+  background: linear-gradient(90deg, #e74c3c, #f39c12);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.8));
+  letter-spacing: 1px;
+}
+
+#hud-mission {
+  background: rgba(18, 22, 30, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-left: 5px solid #3498db;
+  padding: 8px 16px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #ecf0f1;
+  border-radius: 4px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+  max-width: 380px;
+}
+
+/* Bottom Left Minimap & Vehicle HUD */
+.hud-bottom-left {
+  position: absolute;
+  bottom: 25px;
+  left: 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  z-index: 100;
+}
+
+.minimap-wrapper {
+  width: 170px;
+  height: 170px;
+  border: 4px solid #2c3e50;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0f141d;
+  box-shadow: 0 0 15px rgba(0, 0, 0, 0.85), inset 0 0 10px rgba(0, 0, 0, 0.7);
+  position: relative;
+}
+
+#minimap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.minimap-compass {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 900;
+  color: #e74c3c;
+  pointer-events: none;
+}
+
+#hud-vehicle {
+  background: rgba(0, 0, 0, 0.75);
+  border-left: 4px solid #9b59b6;
+  padding: 6px 14px;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 4px;
+  color: #ecf0f1;
+}
+
+/* Bottom Right Controls Guide & Audio Toggle */
+.hud-bottom-right {
+  position: absolute;
+  bottom: 25px;
+  right: 25px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 100;
+}
+
+.hud-key-guide {
+  background: rgba(15, 20, 25, 0.8);
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  color: #bdc3c7;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-key-guide span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key-cap {
+  background: #2c3e50;
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-weight: bold;
+  border-bottom: 2px solid #1a252f;
+}
+
+#btn-sound {
+  background: #2c3e50;
+  border: 1px solid rgba(255,255,255,0.2);
+  color: #ecf0f1;
+  padding: 8px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+
+#btn-sound:hover {
+  background: #34495e;
+  border-color: #3498db;
+}
+
+/* ========================================================
+   MODAL / INTERACTION DIALOG
+   ======================================================== */
+#dialog-modal {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(18, 22, 32, 0.95);
+  border: 2px solid #f39c12;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+  border-radius: 10px;
+  padding: 24px 30px;
+  z-index: 200;
+  min-width: 340px;
+  max-width: 440px;
+  text-align: center;
+}
+
+#dialog-modal.visible {
+  display: block;
+}
+
+#dialog-title {
+  font-size: 22px;
+  color: #f1c40f;
+  margin-bottom: 12px;
+  font-weight: 800;
+}
+
+#dialog-message {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #ecf0f1;
+  margin-bottom: 20px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.btn-primary {
+  background: #27ae60;
+  color: white;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.btn-primary:hover {
+  background: #2ecc71;
+}
+
+.btn-secondary {
+  background: #7f8c8d;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #95a5a6;
+}
